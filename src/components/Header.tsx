@@ -149,7 +149,7 @@ export const Header: React.FC = () => {
                 className="flex items-center gap-2.5 sm:gap-3 min-w-0 group"
               >
                 <img
-                  src="https://aliem.com.br/wp-content/uploads/2020/05/logomarca-aliemx2.jpg"
+                  src="/logo-aliem.png"
                   alt="ALIEM – Soluções em Isoladores"
                   className="h-9 sm:h-12 lg:h-14 w-auto object-contain rounded bg-white p-0.5 shrink-0"
                 />
@@ -422,7 +422,7 @@ export const Header: React.FC = () => {
             <div className="p-4 bg-zinc-900 text-white flex items-center justify-between border-b-2 border-[#F7C51E]">
               <div className="flex items-center gap-2.5">
                 <img
-                  src="https://aliem.com.br/wp-content/uploads/2022/12/cropped-favico-150x150.png"
+                  src="/icon-192.png"
                   alt="ALIEM"
                   className="w-8 h-8 rounded bg-white p-0.5"
                 />

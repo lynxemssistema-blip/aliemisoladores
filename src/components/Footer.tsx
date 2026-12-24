@@ -13,7 +13,7 @@ export const Footer: React.FC = () => {
         <div className="space-y-4">
           <div className="bg-white inline-block p-2.5 rounded-lg">
             <img
-              src="https://aliem.com.br/wp-content/uploads/2020/05/logomarca-aliem-transparente.png"
+              src="/logo-aliem.png"
               alt="ALIEM – Soluções em Isoladores"
               className="h-10 w-auto object-contain"
             />
