@@ -95,11 +95,10 @@ export const CustomerPortalPage: React.FC = () => {
               <User className="w-6 h-6" />
             </div>
             <h1 className="font-heading font-black text-2xl sm:text-3xl">
-              Canal do Cliente ALIEM
+              Entrar na ALIEM
             </h1>
             <p className="text-xs sm:text-sm text-zinc-300 max-w-lg mx-auto">
-              Acesse sua conta para acompanhar todos os seus pedidos, históricos e status
-              atualizados diretamente pelo gerenciamento da ALIEM no SINCO.
+              Acesse sua conta para acompanhar pedidos ou gerenciar a loja.
             </p>
           </div>
 
@@ -121,12 +120,14 @@ export const CustomerPortalPage: React.FC = () => {
 
           <CustomerAuthPanel
             defaultTab={requestedTab === 'cadastro' ? 'cadastro' : 'login'}
+            allowAdminLogin
             onAuthenticated={() => {
               if (redirectTo) navigate(redirectTo);
               else if (forceSignup) navigate('/cliente', { replace: true });
             }}
+            onAdminAuthenticated={() => navigate('/admin', { replace: true })}
             signupButtonLabel="Criar Minha Conta no Canal do Cliente"
-            loginButtonLabel="Entrar no Canal do Cliente"
+            loginButtonLabel="Entrar"
           />
         </div>
       </div>

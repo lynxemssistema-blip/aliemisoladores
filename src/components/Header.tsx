@@ -12,8 +12,8 @@ import {
   ChevronDown,
   ChevronRight,
   ShieldCheck,
-  Lock,
-  PackageCheck,
+  LogIn,
+  User,
   Home,
   LayoutGrid,
   FileText,
@@ -29,6 +29,7 @@ export const Header: React.FC = () => {
     setIsCartOpen,
     settings,
     isAdminAuthenticated,
+    adminUser,
     customerUser,
     isCustomerAuthenticated,
   } = useStore();
@@ -99,28 +100,31 @@ export const Header: React.FC = () => {
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>ISO 9001</span>
               </span>
-              <Link
-                to="/cliente"
-                className="hidden sm:flex items-center gap-1 hover:text-[#F7C51E] transition-colors font-medium"
-              >
-                <PackageCheck className="w-3.5 h-3.5 text-[#F7C51E]" />
-                <span>
-                  {isCustomerAuthenticated && customerUser
-                    ? `Canal: ${customerUser.name.split(' ')[0]}`
-                    : 'Canal do Cliente'}
-                </span>
-              </Link>
-              <Link
-                to="/admin"
-                className={`flex items-center gap-1 px-2 sm:px-2.5 py-0.5 rounded font-semibold transition-colors ${
-                  isAdminAuthenticated
-                    ? 'bg-[#F7C51E] text-zinc-900'
-                    : 'bg-zinc-800 text-zinc-200 hover:bg-[#F7C51E] hover:text-zinc-900'
-                }`}
-              >
-                <Lock className="w-3 h-3" />
-                <span>{isAdminAuthenticated ? 'Admin' : 'Admin'}</span>
-              </Link>
+              {isAdminAuthenticated ? (
+                <Link
+                  to="/admin"
+                  className="flex items-center gap-1 px-2.5 sm:px-3 py-0.5 rounded bg-[#F7C51E] text-zinc-900 font-bold transition-colors"
+                >
+                  <User className="w-3.5 h-3.5" />
+                  <span>{adminUser?.nome?.split(' ')[0] || 'Painel'}</span>
+                </Link>
+              ) : isCustomerAuthenticated && customerUser ? (
+                <Link
+                  to="/cliente"
+                  className="flex items-center gap-1 px-2.5 sm:px-3 py-0.5 rounded bg-zinc-800 text-zinc-100 hover:bg-[#F7C51E] hover:text-zinc-900 font-semibold transition-colors"
+                >
+                  <User className="w-3.5 h-3.5 text-[#F7C51E]" />
+                  <span>{customerUser.name.split(' ')[0]}</span>
+                </Link>
+              ) : (
+                <Link
+                  to="/cliente"
+                  className="flex items-center gap-1 px-2.5 sm:px-3 py-0.5 rounded bg-[#F7C51E] hover:bg-[#EEB908] text-zinc-900 font-bold transition-colors"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>Entrar</span>
+                </Link>
+              )}
             </div>
           </div>
         </div>
@@ -480,12 +484,22 @@ export const Header: React.FC = () => {
                   <span>Loja Completa</span>
                 </Link>
                 <Link
-                  to="/cliente"
+                  to={isAdminAuthenticated ? '/admin' : '/cliente'}
                   onClick={closeMobileMenu}
                   className="p-3 rounded-xl bg-slate-100 text-slate-900 flex items-center gap-2"
                 >
-                  <PackageCheck className="w-4 h-4 text-amber-600 shrink-0" />
-                  <span>Canal do Cliente</span>
+                  {isAdminAuthenticated || isCustomerAuthenticated ? (
+                    <User className="w-4 h-4 text-amber-600 shrink-0" />
+                  ) : (
+                    <LogIn className="w-4 h-4 text-amber-600 shrink-0" />
+                  )}
+                  <span>
+                    {isAdminAuthenticated
+                      ? 'Painel'
+                      : isCustomerAuthenticated
+                      ? 'Minha Conta'
+                      : 'Entrar'}
+                  </span>
                 </Link>
                 <Link
                   to="/catalogos-pdf"
@@ -546,15 +560,25 @@ export const Header: React.FC = () => {
               </div>
             </div>
 
-            {/* Drawer Footer: Admin Button */}
+            {/* Drawer Footer: Unified Account Button */}
             <div className="p-4 border-t border-slate-200 bg-slate-50">
               <Link
-                to="/admin"
+                to={isAdminAuthenticated ? '/admin' : '/cliente'}
                 onClick={closeMobileMenu}
                 className="w-full py-3 px-4 rounded-xl bg-zinc-900 text-[#F7C51E] font-heading font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2"
               >
-                <Lock className="w-4 h-4" />
-                <span>Acessar Painel Admin (aliem)</span>
+                {isAdminAuthenticated || isCustomerAuthenticated ? (
+                  <User className="w-4 h-4" />
+                ) : (
+                  <LogIn className="w-4 h-4" />
+                )}
+                <span>
+                  {isAdminAuthenticated
+                    ? 'Acessar Painel'
+                    : isCustomerAuthenticated
+                    ? 'Minha Conta'
+                    : 'Entrar'}
+                </span>
               </Link>
             </div>
           </div>
@@ -597,15 +621,21 @@ export const Header: React.FC = () => {
         </button>
 
         <Link
-          to="/cliente"
+          to={isAdminAuthenticated ? '/admin' : '/cliente'}
           className={`flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-semibold ${
-            location.pathname === '/cliente' || location.pathname === '/rastrear'
+            location.pathname === '/cliente' || location.pathname === '/admin' || location.pathname === '/rastrear'
               ? 'text-[#F7C51E]'
               : 'text-zinc-400'
           }`}
         >
-          <PackageCheck className="w-4.5 h-4.5 mb-0.5" />
-          <span>Cliente</span>
+          {isAdminAuthenticated || isCustomerAuthenticated ? (
+            <User className="w-4.5 h-4.5 mb-0.5" />
+          ) : (
+            <LogIn className="w-4.5 h-4.5 mb-0.5" />
+          )}
+          <span>
+            {isAdminAuthenticated ? 'Painel' : isCustomerAuthenticated ? 'Conta' : 'Entrar'}
+          </span>
         </Link>
 
         <button

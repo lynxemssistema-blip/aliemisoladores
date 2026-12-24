@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Phone, Mail, MapPin, ShieldCheck, FileText, Lock, ArrowUpRight } from 'lucide-react';
+import { Phone, Mail, MapPin, ShieldCheck, FileText, LogIn, ArrowUpRight } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 
 export const Footer: React.FC = () => {
@@ -69,11 +69,11 @@ export const Footer: React.FC = () => {
             </li>
             <li className="pt-2">
               <Link
-                to="/admin"
+                to="/cliente"
                 className="inline-flex items-center gap-1.5 text-xs font-semibold bg-zinc-800 hover:bg-[#F7C51E] hover:text-zinc-900 px-3 py-1.5 rounded-md transition-colors"
               >
-                <Lock className="w-3.5 h-3.5" />
-                Acesso Painel Administrativo
+                <LogIn className="w-3.5 h-3.5" />
+                Entrar / Minha Conta
               </Link>
             </li>
           </ul>

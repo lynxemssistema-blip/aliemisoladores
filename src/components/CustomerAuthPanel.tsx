@@ -22,12 +22,15 @@ import {
   formatBrazilianPhone,
   isValidEmail,
   isValidCustomerName,
+  onlyDigits,
 } from '../utils/validators';
 import type { CustomerAccount } from '../types';
 
 interface CustomerAuthPanelProps {
   defaultTab?: 'login' | 'cadastro';
   onAuthenticated?: () => void;
+  allowAdminLogin?: boolean;
+  onAdminAuthenticated?: () => void;
   signupButtonLabel?: string;
   loginButtonLabel?: string;
 }
@@ -37,10 +40,12 @@ type LookupState = 'idle' | 'found_sinco' | 'found_brasilapi' | 'manual';
 export const CustomerAuthPanel: React.FC<CustomerAuthPanelProps> = ({
   defaultTab = 'cadastro',
   onAuthenticated,
+  allowAdminLogin = false,
+  onAdminAuthenticated,
   signupButtonLabel = 'Concluir Cadastro',
   loginButtonLabel = 'Entrar na Conta',
 }) => {
-  const { registerCustomer, loginCustomer } = useStore();
+  const { registerCustomer, loginCustomer, loginAdmin } = useStore();
   const [authTab, setAuthTab] = useState<'login' | 'cadastro'>(defaultTab);
 
   useEffect(() => {
@@ -188,12 +193,55 @@ export const CustomerAuthPanel: React.FC<CustomerAuthPanelProps> = ({
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError('');
-    if (!loginId.trim() || !loginPassword) {
-      setLoginError('Informe seu e-mail ou CPF/CNPJ e sua senha.');
+    const cleanId = loginId.trim();
+    if (!cleanId || !loginPassword) {
+      setLoginError(
+        allowAdminLogin
+          ? 'Informe seu usuário, e-mail ou CPF/CNPJ e sua senha.'
+          : 'Informe seu e-mail ou CPF/CNPJ e sua senha.'
+      );
       return;
     }
     setLoginLoading(true);
-    const res = await loginCustomer(loginId, loginPassword);
+    if (allowAdminLogin) {
+      const digits = onlyDigits(cleanId);
+      const looksLikeAdminUser =
+        !cleanId.includes('@') && digits.length !== 11 && digits.length !== 14;
+
+      if (looksLikeAdminUser) {
+        const admRes = await loginAdmin(cleanId, loginPassword);
+        if (admRes.ok) {
+          setLoginLoading(false);
+          onAdminAuthenticated?.();
+          return;
+        }
+        const custRes = await loginCustomer(cleanId, loginPassword);
+        setLoginLoading(false);
+        if (custRes.ok) {
+          onAuthenticated?.();
+          return;
+        }
+        setLoginError(custRes.error || 'Usuário, e-mail ou senha inválidos.');
+        return;
+      }
+
+      const custRes = await loginCustomer(cleanId, loginPassword);
+      if (custRes.ok) {
+        setLoginLoading(false);
+        onAuthenticated?.();
+        return;
+      }
+      const admRes = await loginAdmin(cleanId, loginPassword);
+      setLoginLoading(false);
+      if (admRes.ok) {
+        onAdminAuthenticated?.();
+        return;
+      }
+      setLoginError(custRes.error || 'Usuário, e-mail ou senha inválidos.');
+      return;
+    }
+
+    const res = await loginCustomer(cleanId, loginPassword);
     setLoginLoading(false);
     if (!res.ok) {
       setLoginError(res.error || 'Não foi possível entrar na sua conta.');
@@ -329,14 +377,19 @@ export const CustomerAuthPanel: React.FC<CustomerAuthPanelProps> = ({
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              E-mail ou CPF/CNPJ *
+              {allowAdminLogin ? 'Usuário, E-mail ou CPF/CNPJ *' : 'E-mail ou CPF/CNPJ *'}
             </label>
             <input
               required
               type="text"
+              autoComplete="off"
               value={loginId}
               onChange={(e) => setLoginId(e.target.value)}
-              placeholder="seu@email.com.br ou CPF/CNPJ"
+              placeholder={
+                allowAdminLogin
+                  ? 'Digite seu usuário, e-mail ou CPF/CNPJ'
+                  : 'seu@email.com.br ou CPF/CNPJ'
+              }
               className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#F7C51E]"
             />
           </div>
@@ -348,6 +401,7 @@ export const CustomerAuthPanel: React.FC<CustomerAuthPanelProps> = ({
             <input
               required
               type="password"
+              autoComplete="current-password"
               value={loginPassword}
               onChange={(e) => setLoginPassword(e.target.value)}
               placeholder="Digite sua senha"
