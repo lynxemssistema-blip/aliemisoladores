@@ -29,6 +29,9 @@ import {
   Server,
   Copy,
   AlertCircle,
+  Paperclip,
+  Video,
+  FileText,
 } from 'lucide-react';
 import { useStore, formatBRL } from '../context/StoreContext';
 import type {
@@ -1130,6 +1133,57 @@ export const AdminPage: React.FC = () => {
                   </p>
                 )}
                 <p className="text-sm text-slate-700 leading-relaxed">{msg.message}</p>
+                {msg.attachments && msg.attachments.length > 0 && (
+                  <div className="pt-3 border-t border-slate-100 space-y-2">
+                    <p className="text-[11px] font-heading font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                      <Paperclip className="w-3.5 h-3.5 text-amber-600" />
+                      Anexos ({msg.attachments.length})
+                    </p>
+                    <div className="flex flex-wrap gap-2.5">
+                      {msg.attachments.map((att, idx) => {
+                        const href = att.url || att.dataUrl || '#';
+                        const isImage = att.mimeType.startsWith('image/');
+                        const isVideo = att.mimeType.startsWith('video/');
+                        const sizeLabel =
+                          att.sizeBytes >= 1024 * 1024
+                            ? `${(att.sizeBytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`
+                            : `${Math.max(1, Math.round(att.sizeBytes / 1024))} KB`;
+                        return (
+                          <a
+                            key={`${att.name}-${idx}`}
+                            href={href}
+                            target="_blank"
+                            rel="noreferrer"
+                            download={att.name}
+                            className="flex items-center gap-2.5 p-2 pr-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-amber-50 hover:border-amber-300 transition-colors max-w-[260px]"
+                          >
+                            {isImage && href !== '#' ? (
+                              <img
+                                src={href}
+                                alt={att.name}
+                                className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0"
+                              />
+                            ) : isVideo ? (
+                              <div className="w-10 h-10 rounded-lg bg-zinc-900 text-[#F7C51E] flex items-center justify-center shrink-0">
+                                <Video className="w-4 h-4" />
+                              </div>
+                            ) : (
+                              <div className="w-10 h-10 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+                                <FileText className="w-4 h-4" />
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-slate-800 truncate">
+                                {att.name}
+                              </p>
+                              <p className="text-[10px] text-slate-500">{sizeLabel}</p>
+                            </div>
+                          </a>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>

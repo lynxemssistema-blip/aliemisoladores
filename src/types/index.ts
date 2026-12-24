@@ -146,6 +146,14 @@ export interface Order {
   trackingCode?: string;
 }
 
+export interface ContactAttachment {
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  dataUrl?: string;
+  url?: string;
+}
+
 export interface ContactMessage {
   id: string;
   createdAt: string;
@@ -156,6 +164,7 @@ export interface ContactMessage {
   subject: string;
   message: string;
   customProjectSpec?: string;
+  attachments?: ContactAttachment[];
   read: boolean;
 }
 

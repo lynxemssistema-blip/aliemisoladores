@@ -397,13 +397,13 @@ export const HomePage: React.FC = () => {
           </div>
 
           <div className="lg:col-span-6">
-            <div className="relative rounded-2xl overflow-hidden shadow-xl border-4 border-white">
+            <div className="relative rounded-2xl overflow-hidden shadow-xl border-4 border-white bg-zinc-900">
               <img
-                src="https://aliem.com.br/wp-content/uploads/2020/05/sede-aliem.jpg"
+                src={settings.aboutImageUrl || 'https://aliem.com.br/wp-content/uploads/2020/05/sede-aliem.jpg'}
                 alt="Sede Industrial ALIEM Belo Horizonte - 5.000 m²"
-                className="w-full h-80 sm:h-96 object-cover"
+                className="w-full aspect-[4/3] object-cover object-bottom"
               />
-              <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-zinc-950/90 via-zinc-900/70 to-transparent p-6 text-white">
+              <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-zinc-950/90 via-zinc-950/45 to-transparent pt-10 pb-4 px-5 text-white">
                 <div className="flex items-center gap-2 text-[#F7C51E] text-xs font-heading font-bold uppercase">
                   <CheckCircle2 className="w-4 h-4" />
                   <span>Sede Própria • Belo Horizonte / MG</span>

@@ -1147,7 +1147,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const sendContactMessage = async (msg: Omit<ContactMessage, 'id' | 'createdAt' | 'read'>) => {
     const saved = await submitPublicMessage(msg);
-    setMessages((prev) => [saved, ...prev]);
+    const enriched: ContactMessage = {
+      ...saved,
+      attachments: saved.attachments && saved.attachments.length > 0 ? saved.attachments : msg.attachments,
+    };
+    setMessages((prev) => [enriched, ...prev]);
     showToast('Solicitação enviada com sucesso para nossa engenharia!', 'success');
   };
 

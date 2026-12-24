@@ -558,12 +558,28 @@ export async function trackPublicOrder(pedido: string, documentoOuEmail: string)
   }
 }
 
+function normalizeContactMessage(raw: ContactMessage & { anexos?: ContactMessage['attachments'] }): ContactMessage {
+  const rawAtts = Array.isArray(raw.attachments)
+    ? raw.attachments
+    : Array.isArray(raw.anexos)
+    ? raw.anexos
+    : [];
+  const attachments = rawAtts.map((a) => ({
+    ...a,
+    url: a.url ? resolveSincoMediaUrl(a.url) : a.url,
+  }));
+  return {
+    ...raw,
+    attachments: attachments.length > 0 ? attachments : undefined,
+  };
+}
+
 export async function submitPublicMessage(payload: unknown): Promise<ContactMessage> {
   const out = await requestJson<{ ok: boolean; data: ContactMessage }>(`${PUBLIC_BASE}/mensagens`, {
     method: 'POST',
     body: JSON.stringify(payload),
   });
-  return out.data;
+  return normalizeContactMessage(out.data);
 }
 
 export interface SincoAdminUser {
@@ -658,7 +674,8 @@ export async function deleteAdminOrder(token: string, id: string): Promise<void>
 }
 
 export async function fetchAdminMessages(token: string): Promise<ContactMessage[]> {
-  return requestJson<ContactMessage[]>(`${ADMIN_BASE}/mensagens`, { headers: authHeaders(token) });
+  const list = await requestJson<ContactMessage[]>(`${ADMIN_BASE}/mensagens`, { headers: authHeaders(token) });
+  return (list || []).map(normalizeContactMessage);
 }
 
 export async function markAdminMessageRead(token: string, id: string, read = true): Promise<void> {

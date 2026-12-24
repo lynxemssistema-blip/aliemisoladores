@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ShieldCheck,
@@ -13,9 +13,35 @@ import {
   Clock,
   Send,
   Wrench,
+  Paperclip,
+  Camera,
+  Video,
+  X,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { TECHNICAL_CATALOGS } from '../data/initialData';
+import type { ContactAttachment } from '../types';
+
+const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB por arquivo
+const MAX_TOTAL_BYTES = 10 * 1024 * 1024; // 10 MB no total por mensagem
+const MAX_FILES = 5;
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error(`Falha ao ler ${file.name}`));
+    reader.readAsDataURL(file);
+  });
+}
 
 export const AboutPage: React.FC = () => {
   const { settings, categories } = useStore();
@@ -49,7 +75,7 @@ export const AboutPage: React.FC = () => {
           <img
             src={settings.aboutImageUrl || 'https://aliem.com.br/wp-content/uploads/2020/05/sede-aliem.jpg'}
             alt="Planta Industrial ALIEM em Belo Horizonte"
-            className="w-full h-64 object-cover rounded-2xl border-2 border-zinc-700 shadow-lg"
+            className="w-full aspect-[4/3] object-cover object-bottom rounded-2xl border-2 border-zinc-700 shadow-lg"
           />
         </div>
       </div>
@@ -198,26 +224,104 @@ export const ContactPage: React.FC = () => {
   const [subject, setSubject] = useState('Desenvolvimento de Peça Especial sob Desenho');
   const [customSpec, setCustomSpec] = useState('');
   const [message, setMessage] = useState('');
+  const [attachments, setAttachments] = useState<ContactAttachment[]>([]);
+  const [attachError, setAttachError] = useState('');
+  const [submitError, setSubmitError] = useState('');
+  const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
+
+  const resetInputs = () => {
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (photoInputRef.current) photoInputRef.current.value = '';
+    if (videoInputRef.current) videoInputRef.current.value = '';
+  };
+
+  const handleFilesSelected = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    setAttachError('');
+
+    const incoming = Array.from(fileList);
+    const next: ContactAttachment[] = [...attachments];
+    let currentTotal = next.reduce((acc, item) => acc + item.sizeBytes, 0);
+    const errors: string[] = [];
+
+    for (const file of incoming) {
+      if (next.length >= MAX_FILES) {
+        errors.push(`Limite máximo de ${MAX_FILES} anexos por mensagem.`);
+        break;
+      }
+      if (file.size > MAX_FILE_BYTES) {
+        errors.push(
+          `"${file.name}" tem ${formatBytes(file.size)}. O limite máximo por anexo é 5 MB.`
+        );
+        continue;
+      }
+      if (currentTotal + file.size > MAX_TOTAL_BYTES) {
+        errors.push(
+          `Tamanho total excederia 10 MB ao adicionar "${file.name}".`
+        );
+        continue;
+      }
+      try {
+        const dataUrl = await readFileAsDataUrl(file);
+        next.push({
+          name: file.name,
+          mimeType: file.type || 'application/octet-stream',
+          sizeBytes: file.size,
+          dataUrl,
+        });
+        currentTotal += file.size;
+      } catch {
+        errors.push(`Não foi possível anexar "${file.name}".`);
+      }
+    }
+
+    setAttachments(next);
+    if (errors.length > 0) setAttachError(errors.join(' '));
+    resetInputs();
+  };
+
+  const handleRemoveAttachment = (idx: number) => {
+    setAttachments((prev) => prev.filter((_, i) => i !== idx));
+    setAttachError('');
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    sendContactMessage({
-      name,
-      company: company || undefined,
-      email,
-      phone,
-      subject,
-      customProjectSpec: customSpec || undefined,
-      message,
-    });
-    setSent(true);
-    setName('');
-    setCompany('');
-    setEmail('');
-    setPhone('');
-    setCustomSpec('');
-    setMessage('');
+    setSubmitError('');
+    setSending(true);
+    try {
+      await sendContactMessage({
+        name,
+        company: company || undefined,
+        email,
+        phone,
+        subject,
+        customProjectSpec: customSpec || undefined,
+        message,
+        attachments: attachments.length > 0 ? attachments : undefined,
+      });
+      setSent(true);
+      setName('');
+      setCompany('');
+      setEmail('');
+      setPhone('');
+      setCustomSpec('');
+      setMessage('');
+      setAttachments([]);
+      setAttachError('');
+      resetInputs();
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : 'Erro ao enviar mensagem. Tente novamente.'
+      );
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -230,8 +334,7 @@ export const ContactPage: React.FC = () => {
           Fale com a ALIEM ou Solicite Peças Sob Projeto
         </h1>
         <p className="text-sm text-zinc-300 mt-1">
-          Todas as mensagens enviadas aqui caem diretamente na caixa de entrada do Painel
-          Administrativo do MVP.
+          Envie sua solicitação com desenhos, fotos, vídeos ou arquivos técnicos (até 5 MB cada) diretamente para nossa equipe.
         </p>
       </div>
 
@@ -308,8 +411,14 @@ export const ContactPage: React.FC = () => {
 
             {sent && (
               <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-semibold">
-                Mensagem registrada com sucesso! Você pode visualizá-la agora mesmo na aba
-                "Solicitações" do Painel Admin.
+                Mensagem enviada com sucesso! Nossa equipe comercial e de engenharia retornará em breve.
+              </div>
+            )}
+
+            {submitError && (
+              <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{submitError}</span>
               </div>
             )}
 
@@ -403,12 +512,140 @@ export const ContactPage: React.FC = () => {
               />
             </div>
 
+            {/* Anexos gerais (até 5 MB) + Câmera do Celular (Foto / Vídeo) */}
+            <div className="p-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-heading font-bold text-slate-800 flex items-center gap-1.5">
+                    <Paperclip className="w-4 h-4 text-amber-600" />
+                    Anexos, Fotos ou Vídeos (até 5 MB por arquivo)
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Envie PDF, DXF, STEP, IGES, imagens, vídeos, planilhas ou use a câmera do celular. Máx. {MAX_FILES} anexos (10 MB total).
+                  </p>
+                </div>
+                <span className="text-[11px] font-bold text-slate-500">
+                  {attachments.length}/{MAX_FILES}
+                </span>
+              </div>
+
+              {/* Hidden native inputs */}
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                onChange={(e) => handleFilesSelected(e.target.files)}
+                className="hidden"
+              />
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={(e) => handleFilesSelected(e.target.files)}
+                className="hidden"
+              />
+              <input
+                ref={videoInputRef}
+                type="file"
+                accept="video/*"
+                capture="environment"
+                onChange={(e) => handleFilesSelected(e.target.files)}
+                className="hidden"
+              />
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={attachments.length >= MAX_FILES || sending}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-xs font-bold disabled:opacity-50 cursor-pointer"
+                >
+                  <Paperclip className="w-3.5 h-3.5 text-amber-600" />
+                  <span>Anexar Arquivo</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  disabled={attachments.length >= MAX_FILES || sending}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-[#F7C51E] text-xs font-bold disabled:opacity-50 cursor-pointer"
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>Tirar Foto</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => videoInputRef.current?.click()}
+                  disabled={attachments.length >= MAX_FILES || sending}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-[#F7C51E] text-xs font-bold disabled:opacity-50 cursor-pointer"
+                >
+                  <Video className="w-3.5 h-3.5" />
+                  <span>Gravar Vídeo</span>
+                </button>
+              </div>
+
+              {attachError && (
+                <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-[11px] text-red-700 font-semibold flex items-start gap-2">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  <span>{attachError}</span>
+                </div>
+              )}
+
+              {attachments.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                  {attachments.map((att, idx) => {
+                    const isImage = att.mimeType.startsWith('image/');
+                    const isVideo = att.mimeType.startsWith('video/');
+                    return (
+                      <div
+                        key={`${att.name}-${idx}`}
+                        className="flex items-center gap-2.5 p-2 rounded-xl bg-white border border-slate-200"
+                      >
+                        {isImage && att.dataUrl ? (
+                          <img
+                            src={att.dataUrl}
+                            alt={att.name}
+                            className="w-11 h-11 rounded-lg object-cover border border-slate-200 shrink-0"
+                          />
+                        ) : isVideo ? (
+                          <div className="w-11 h-11 rounded-lg bg-zinc-900 text-[#F7C51E] flex items-center justify-center shrink-0">
+                            <Video className="w-5 h-5" />
+                          </div>
+                        ) : (
+                          <div className="w-11 h-11 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
+                            <FileText className="w-5 h-5" />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-semibold text-slate-800 truncate">
+                            {att.name}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            {formatBytes(att.sizeBytes)}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveAttachment(idx)}
+                          aria-label="Remover anexo"
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer shrink-0"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             <button
               type="submit"
-              className="bg-[#F7C51E] hover:bg-[#EEB908] text-zinc-900 font-heading font-extrabold text-xs uppercase tracking-wider px-7 py-4 rounded-xl shadow flex items-center gap-2 cursor-pointer"
+              disabled={sending}
+              className="bg-[#F7C51E] hover:bg-[#EEB908] disabled:opacity-60 text-zinc-900 font-heading font-extrabold text-xs uppercase tracking-wider px-7 py-4 rounded-xl shadow flex items-center gap-2 cursor-pointer"
             >
-              <Send className="w-4 h-4" />
-              <span>Enviar para Engenharia ALIEM</span>
+              {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              <span>{sending ? 'Enviando...' : 'Enviar para Engenharia ALIEM'}</span>
             </button>
           </form>
         </div>
