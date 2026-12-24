@@ -95,8 +95,14 @@ export async function fetchPublicConfig(): Promise<StoreSettings> {
         Object.entries(cfg.heroBanners).map(([k, v]) => [k, resolveSincoMediaUrl(v)])
       )
     : undefined;
+  const rawEmail = String(cfg.email || '').trim();
+  const normalizedEmail =
+    !rawEmail || rawEmail.toLowerCase() === 'industriaaliem@gmail.com'
+      ? 'vendas@aliem.com.br'
+      : rawEmail;
   return {
     ...cfg,
+    email: normalizedEmail,
     aboutImageUrl: resolveSincoMediaUrl(cfg.aboutImageUrl),
     heroBanners,
   };
