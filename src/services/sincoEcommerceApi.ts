@@ -72,6 +72,37 @@ function normalizeCategory(raw: Category): Category {
   };
 }
 
+export class SincoHttpError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'SincoHttpError';
+    this.status = status;
+  }
+}
+
+export function isUnauthorizedError(err: unknown): boolean {
+  return err instanceof SincoHttpError && err.status === 401;
+}
+
+export function isJwtExpired(token?: string | null, skewSeconds = 30): boolean {
+  if (!token || token.startsWith('local_')) return false;
+  const parts = token.split('.');
+  if (parts.length !== 3) return false;
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const payload = JSON.parse(atob(padded)) as { exp?: unknown };
+    if (typeof payload?.exp === 'number') {
+      return payload.exp * 1000 <= Date.now() + skewSeconds * 1000;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 async function requestJson<T>(url: string, options: RequestInit = {}): Promise<T> {
   const res = await fetch(url, {
     ...options,
@@ -82,7 +113,7 @@ async function requestJson<T>(url: string, options: RequestInit = {}): Promise<T
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(body?.error || `Erro HTTP ${res.status}`);
+    throw new SincoHttpError(body?.error || `Erro HTTP ${res.status}`, res.status);
   }
   return body as T;
 }
@@ -530,10 +561,14 @@ export async function fetchSincoCustomerProfile(token: string): Promise<Customer
     const res = await fetch(`${PUBLIC_BASE}/clientes/me`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    if (!res.ok) return null;
     const body = await res.json().catch(() => ({}));
+    if (res.status === 401) {
+      throw new SincoHttpError(body?.error || 'Sessão de comprador inválida ou expirada.', 401);
+    }
+    if (!res.ok) return null;
     return (body.customer || body.data || null) as CustomerAccount | null;
-  } catch {
+  } catch (err) {
+    if (err instanceof SincoHttpError) throw err;
     return null;
   }
 }
@@ -1028,6 +1063,9 @@ export async function clearCustomerAgentChat(
         message: 'Conversa limpa nesta sessão.',
       };
     }
+    if (res.status === 401) {
+      throw new SincoHttpError(body?.error || 'Sessão expirada.', 401);
+    }
     if (!res.ok) {
       throw new Error(body?.error || 'Erro ao limpar conversa.');
     }
@@ -1037,6 +1075,7 @@ export async function clearCustomerAgentChat(
       message: body?.message || 'Conversa limpa com sucesso!',
     };
   } catch (err) {
+    if (err instanceof SincoHttpError) throw err;
     if (err instanceof TypeError) {
       return {
         ok: true,

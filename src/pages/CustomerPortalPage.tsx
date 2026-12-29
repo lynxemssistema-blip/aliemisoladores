@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   User,
@@ -22,6 +22,10 @@ import {
   Send,
 } from 'lucide-react';
 import { useStore, formatBRL } from '../context/StoreContext';
+import {
+  fetchCustomerAgentConversations,
+  isUnauthorizedError,
+} from '../services/sincoEcommerceApi';
 import { STATUS_CONFIG } from './OrderTrackingPage';
 import { CustomerAuthPanel } from '../components/CustomerAuthPanel';
 import { SendCartModal } from '../components/SendCartModal';
@@ -56,6 +60,7 @@ export const CustomerPortalPage: React.FC = () => {
     chatToken,
     customerOrders,
     logoutCustomer,
+    handleSessionExpired,
     refreshCustomerOrders,
     cartCount,
     showToast,
@@ -71,19 +76,59 @@ export const CustomerPortalPage: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [sendModalChannel, setSendModalChannel] = useState<'email' | 'whatsapp' | 'ambos' | null>(null);
 
+  const checkPendingApprovalStatus = useCallback(
+    async (silent: boolean) => {
+      if (!chatToken) {
+        handleSessionExpired(
+          'Sua sessão pendente expirou. Faça login novamente para verificar a liberação do seu cadastro.'
+        );
+        return;
+      }
+      try {
+        const res = await fetchCustomerAgentConversations(chatToken);
+        if (res.quota && res.quota.isPending === false) {
+          handleSessionExpired(
+            'Seu cadastro foi aprovado no SINCO! Faça login novamente para liberar pedidos e o Consultor Aliem completo.'
+          );
+          return;
+        }
+        if (!silent) {
+          showToast('Seu cadastro ainda está em análise no SINCO.', 'info');
+        }
+      } catch (err) {
+        if (isUnauthorizedError(err)) {
+          handleSessionExpired(
+            'Sua sessão expirou ou seu cadastro foi atualizado. Faça login novamente.'
+          );
+        } else if (!silent) {
+          showToast(
+            'Não foi possível consultar o SINCO agora. Tente sair e entrar novamente.',
+            'info'
+          );
+        }
+      }
+    },
+    [chatToken, handleSessionExpired, showToast]
+  );
+
+  useEffect(() => {
+    if (isCustomerAuthenticated && isPendingCustomer) {
+      checkPendingApprovalStatus(true);
+    }
+  }, [isCustomerAuthenticated, isPendingCustomer, checkPendingApprovalStatus]);
+
   const handleRefresh = async () => {
     setRefreshing(true);
-    if (isPendingCustomer) {
+    try {
+      if (isPendingCustomer) {
+        await checkPendingApprovalStatus(false);
+        return;
+      }
+      await refreshCustomerOrders();
+      showToast('Status dos pedidos atualizado!', 'info');
+    } finally {
       setRefreshing(false);
-      showToast(
-        'Seu cadastro ainda está pendente no SINCO. Assim que a ALIEM aprovar, faça login novamente para liberar os pedidos.',
-        'info'
-      );
-      return;
     }
-    await refreshCustomerOrders();
-    setRefreshing(false);
-    showToast('Status dos pedidos atualizado!', 'info');
   };
 
   if (!isCustomerAuthenticated || !customerUser || forceSignup) {
@@ -252,6 +297,14 @@ export const CustomerPortalPage: React.FC = () => {
                 <span>Montar Carrinho no Catálogo</span>
               </Link>
             )}
+            <button
+              type="button"
+              onClick={logoutCustomer}
+              className="inline-flex items-center gap-1.5 bg-white hover:bg-zinc-900 text-zinc-900 hover:text-[#F7C51E] border border-amber-400 px-3.5 py-2.5 rounded-xl text-xs font-heading font-bold uppercase cursor-pointer transition-colors"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Já foi aprovado? Entrar novamente</span>
+            </button>
           </div>
         </div>
       )}

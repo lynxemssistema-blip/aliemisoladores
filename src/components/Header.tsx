@@ -13,6 +13,7 @@ import {
   ChevronRight,
   ShieldCheck,
   LogIn,
+  LogOut,
   User,
   Home,
   LayoutGrid,
@@ -30,8 +31,10 @@ export const Header: React.FC = () => {
     settings,
     isAdminAuthenticated,
     adminUser,
+    logoutAdmin,
     customerUser,
     isCustomerAuthenticated,
+    logoutCustomer,
   } = useStore();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -54,6 +57,18 @@ export const Header: React.FC = () => {
   };
 
   const closeMobileMenu = () => setMobileMenuOpen(false);
+
+  const handleLogout = () => {
+    if (isAdminAuthenticated) {
+      logoutAdmin();
+      if (location.pathname.startsWith('/admin')) {
+        navigate('/');
+      }
+    } else if (isCustomerAuthenticated) {
+      logoutCustomer();
+    }
+    closeMobileMenu();
+  };
 
   return (
     <>
@@ -101,21 +116,45 @@ export const Header: React.FC = () => {
                 <span>ISO 9001</span>
               </span>
               {isAdminAuthenticated ? (
-                <Link
-                  to="/admin"
-                  className="flex items-center gap-1 px-2.5 sm:px-3 py-0.5 rounded bg-[#F7C51E] text-zinc-900 font-bold transition-colors"
-                >
-                  <User className="w-3.5 h-3.5" />
-                  <span>{adminUser?.nome?.split(' ')[0] || 'Painel'}</span>
-                </Link>
+                <div className="flex items-center gap-1.5">
+                  <Link
+                    to="/admin"
+                    className="flex items-center gap-1 px-2.5 sm:px-3 py-0.5 rounded bg-[#F7C51E] text-zinc-900 font-bold transition-colors"
+                  >
+                    <User className="w-3.5 h-3.5" />
+                    <span>{adminUser?.nome?.split(' ')[0] || 'Painel'}</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    title="Sair da conta"
+                    aria-label="Sair"
+                    className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 rounded bg-red-600/25 hover:bg-red-600 text-red-200 hover:text-white border border-red-500/40 font-semibold transition-colors cursor-pointer"
+                  >
+                    <LogOut className="w-3 h-3" />
+                    <span>Sair</span>
+                  </button>
+                </div>
               ) : isCustomerAuthenticated && customerUser ? (
-                <Link
-                  to="/cliente"
-                  className="flex items-center gap-1 px-2.5 sm:px-3 py-0.5 rounded bg-zinc-800 text-zinc-100 hover:bg-[#F7C51E] hover:text-zinc-900 font-semibold transition-colors"
-                >
-                  <User className="w-3.5 h-3.5 text-[#F7C51E]" />
-                  <span>{customerUser.name.split(' ')[0]}</span>
-                </Link>
+                <div className="flex items-center gap-1.5">
+                  <Link
+                    to="/cliente"
+                    className="flex items-center gap-1 px-2.5 sm:px-3 py-0.5 rounded bg-zinc-800 text-zinc-100 hover:bg-[#F7C51E] hover:text-zinc-900 font-semibold transition-colors"
+                  >
+                    <User className="w-3.5 h-3.5 text-[#F7C51E]" />
+                    <span>{customerUser.name.split(' ')[0]}</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    title="Sair da conta"
+                    aria-label="Sair"
+                    className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 rounded bg-red-600/25 hover:bg-red-600 text-red-200 hover:text-white border border-red-500/40 font-semibold transition-colors cursor-pointer"
+                  >
+                    <LogOut className="w-3 h-3" />
+                    <span>Sair</span>
+                  </button>
+                </div>
               ) : (
                 <Link
                   to="/cliente"
@@ -562,24 +601,37 @@ export const Header: React.FC = () => {
 
             {/* Drawer Footer: Unified Account Button */}
             <div className="p-4 border-t border-slate-200 bg-slate-50">
-              <Link
-                to={isAdminAuthenticated ? '/admin' : '/cliente'}
-                onClick={closeMobileMenu}
-                className="w-full py-3 px-4 rounded-xl bg-zinc-900 text-[#F7C51E] font-heading font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2"
-              >
-                {isAdminAuthenticated || isCustomerAuthenticated ? (
-                  <User className="w-4 h-4" />
-                ) : (
+              {isAdminAuthenticated || isCustomerAuthenticated ? (
+                <div className="flex items-center gap-2">
+                  <Link
+                    to={isAdminAuthenticated ? '/admin' : '/cliente'}
+                    onClick={closeMobileMenu}
+                    className="flex-1 py-3 px-4 rounded-xl bg-zinc-900 text-[#F7C51E] font-heading font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2"
+                  >
+                    <User className="w-4 h-4" />
+                    <span>{isAdminAuthenticated ? 'Acessar Painel' : 'Minha Conta'}</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    title="Sair da conta"
+                    aria-label="Sair"
+                    className="px-4 py-3 rounded-xl bg-red-50 hover:bg-red-600 text-red-700 hover:text-white border border-red-200 font-heading font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    <span>Sair</span>
+                  </button>
+                </div>
+              ) : (
+                <Link
+                  to="/cliente"
+                  onClick={closeMobileMenu}
+                  className="w-full py-3 px-4 rounded-xl bg-zinc-900 text-[#F7C51E] font-heading font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2"
+                >
                   <LogIn className="w-4 h-4" />
-                )}
-                <span>
-                  {isAdminAuthenticated
-                    ? 'Acessar Painel'
-                    : isCustomerAuthenticated
-                    ? 'Minha Conta'
-                    : 'Entrar'}
-                </span>
-              </Link>
+                  <span>Entrar</span>
+                </Link>
+              )}
             </div>
           </div>
         </div>

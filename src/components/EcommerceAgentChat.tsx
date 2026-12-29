@@ -11,6 +11,7 @@ import {
   FileText,
   Sparkles,
   Lock,
+  LogOut,
   History,
   Zap,
   Trash2,
@@ -22,6 +23,7 @@ import {
   fetchCustomerAgentMessages,
   sendCustomerAgentMessage,
   clearCustomerAgentChat,
+  isUnauthorizedError,
   type PublicAgentStatus,
   type AgentAction,
   type AgentChatMessage,
@@ -58,6 +60,8 @@ export const EcommerceAgentChat: React.FC = () => {
     chatUser,
     customerUser,
     loginForChat,
+    logoutCustomer,
+    handleSessionExpired,
     patchCustomerProfile,
     addToCart,
     isCartOpen,
@@ -89,10 +93,21 @@ export const EcommerceAgentChat: React.FC = () => {
   const [loginPwd, setLoginPwd] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState('');
+  const [sessionExpiredNotice, setSessionExpiredNotice] = useState('');
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const userClearedRef = useRef(false);
   const clearedStorageKey = `aliem_chat_cleared_ids_${chatUser?.id || chatUser?.email || 'anon'}`;
+
+  const recoverFromUnauthorized = (err: unknown): boolean => {
+    if (!isUnauthorizedError(err)) return false;
+    setLoginId((prev) => prev || customerUser?.email || chatUser?.email || '');
+    setSessionExpiredNotice(
+      'Sua sessão expirou ou seu cadastro foi atualizado. Entre novamente com seu e-mail e senha para liberar o Consultor Aliem.'
+    );
+    handleSessionExpired('Sessão expirada. Faça login novamente para continuar no chat.');
+    return true;
+  };
 
   useEffect(() => {
     let alive = true;
@@ -147,14 +162,16 @@ export const EcommerceAgentChat: React.FC = () => {
             if (!alive) return;
             setActiveConvId(visibleConvs[0].id);
             setMessages(list);
-          } catch {
-            // mantém chat vazio caso não seja possível restaurar agora
+          } catch (err) {
+            recoverFromUnauthorized(err);
           } finally {
             if (alive) setLoadingHistory(false);
           }
         }
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (alive) recoverFromUnauthorized(err);
+      });
 
     return () => {
       alive = false;
@@ -201,7 +218,8 @@ export const EcommerceAgentChat: React.FC = () => {
       setMessages(list);
       setShowHistory(false);
       setConfirmClear(false);
-    } catch {
+    } catch (err) {
+      if (recoverFromUnauthorized(err)) return;
       showToast('Não foi possível abrir esta conversa.', 'error');
     } finally {
       setLoadingHistory(false);
@@ -235,6 +253,7 @@ export const EcommerceAgentChat: React.FC = () => {
       setShowHistory(false);
       showToast(res.message || 'Conversa limpa com sucesso!', 'info');
     } catch (err) {
+      if (recoverFromUnauthorized(err)) return;
       showToast(err instanceof Error ? err.message : 'Erro ao limpar conversa.', 'error');
     } finally {
       setClearing(false);
@@ -251,6 +270,7 @@ export const EcommerceAgentChat: React.FC = () => {
       setLoginError(res.error || 'E-mail/CPF/CNPJ ou senha inválidos.');
       return;
     }
+    setSessionExpiredNotice('');
     setLoginPwd('');
   };
 
@@ -301,8 +321,15 @@ export const EcommerceAgentChat: React.FC = () => {
           const clearedSet = new Set(readClearedIds(clearedStorageKey));
           setConversations((c.data || []).filter((it) => !clearedSet.has(it.id)));
         })
-        .catch(() => {});
+        .catch((err) => {
+          recoverFromUnauthorized(err);
+        });
     } catch (err) {
+      if (recoverFromUnauthorized(err)) {
+        setInput(text);
+        setMessages((prev) => prev.slice(0, -1));
+        return;
+      }
       const msg = err instanceof Error ? err.message : 'Erro ao enviar mensagem.';
       setMessages((prev) => [
         ...prev,
@@ -378,6 +405,15 @@ export const EcommerceAgentChat: React.FC = () => {
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => logoutCustomer()}
+                    title="Sair da conta"
+                    aria-label="Sair da conta"
+                    className="p-1.5 rounded-lg text-zinc-300 hover:text-red-400 hover:bg-zinc-800 cursor-pointer"
+                  >
+                    <LogOut className="w-4 h-4" />
+                  </button>
                 </>
               )}
               <button
@@ -431,6 +467,12 @@ export const EcommerceAgentChat: React.FC = () => {
                   <strong>{status.orchestratorName}</strong>.
                 </p>
               </div>
+
+              {sessionExpiredNotice && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-[11px] text-amber-900 font-semibold leading-snug">
+                  {sessionExpiredNotice}
+                </div>
+              )}
 
               <form onSubmit={handleQuickLogin} className="space-y-3 bg-white p-4 rounded-xl border border-slate-200">
                 {loginError && (

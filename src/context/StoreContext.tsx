@@ -51,6 +51,8 @@ import {
   fetchSincoCustomerOrders,
   checkCustomerBillingAuthorization,
   loginSincoCustomerForChat,
+  isJwtExpired,
+  isUnauthorizedError,
   type SendCartSummaryResult,
   type SincoAdminUser,
 } from '../services/sincoEcommerceApi';
@@ -120,6 +122,7 @@ interface StoreContextType {
   }>;
   loginCustomer: (identifier: string, password: string) => Promise<{ ok: boolean; error?: string; customer?: CustomerAccount }>;
   logoutCustomer: () => void;
+  handleSessionExpired: (reason?: string) => void;
   patchCustomerProfile: (partial: Partial<CustomerAccount>) => void;
   refreshCustomerOrders: () => Promise<void>;
 
@@ -223,6 +226,70 @@ function writeLocalAccounts(accounts: LocalStoredAccount[]) {
   }
 }
 
+type StoredChatUser = {
+  id?: number | string;
+  name: string;
+  companyName?: string;
+  email: string;
+  isPending: boolean;
+};
+
+function readInitialCustomerAuth(): {
+  customerToken: string;
+  customerUser: CustomerAccount | null;
+  chatToken: string;
+  chatUser: StoredChatUser | null;
+} {
+  try {
+    let savedCustomerToken = localStorage.getItem(STORAGE_KEYS.CUSTOMER_TOKEN) || '';
+    const rawCustomerUser = localStorage.getItem(STORAGE_KEYS.CUSTOMER_USER);
+    let savedCustomerUser = rawCustomerUser ? (JSON.parse(rawCustomerUser) as CustomerAccount) : null;
+    let savedChatToken = localStorage.getItem(STORAGE_KEYS.CHAT_TOKEN) || '';
+    const rawChatUser = localStorage.getItem(STORAGE_KEYS.CHAT_USER);
+    let savedChatUser = rawChatUser ? (JSON.parse(rawChatUser) as StoredChatUser) : null;
+
+    if (savedCustomerToken && isJwtExpired(savedCustomerToken)) {
+      localStorage.removeItem(STORAGE_KEYS.CUSTOMER_TOKEN);
+      localStorage.removeItem(STORAGE_KEYS.CUSTOMER_USER);
+      localStorage.removeItem(STORAGE_KEYS.CHAT_TOKEN);
+      localStorage.removeItem(STORAGE_KEYS.CHAT_USER);
+      savedCustomerToken = '';
+      savedCustomerUser = null;
+      savedChatToken = '';
+      savedChatUser = null;
+    } else if (savedChatToken && isJwtExpired(savedChatToken)) {
+      localStorage.removeItem(STORAGE_KEYS.CHAT_TOKEN);
+      localStorage.removeItem(STORAGE_KEYS.CHAT_USER);
+      savedChatToken = '';
+      savedChatUser = null;
+    }
+
+    const looksPending = Boolean(
+      savedCustomerUser &&
+        (savedCustomerUser.isPendingApproval || savedCustomerUser.statusAprovacao === 'pendente')
+    );
+    if (looksPending && (!savedChatToken || isJwtExpired(savedChatToken))) {
+      localStorage.removeItem(STORAGE_KEYS.CUSTOMER_TOKEN);
+      localStorage.removeItem(STORAGE_KEYS.CUSTOMER_USER);
+      localStorage.removeItem(STORAGE_KEYS.CHAT_TOKEN);
+      localStorage.removeItem(STORAGE_KEYS.CHAT_USER);
+      savedCustomerToken = '';
+      savedCustomerUser = null;
+      savedChatToken = '';
+      savedChatUser = null;
+    }
+
+    return {
+      customerToken: savedCustomerToken,
+      customerUser: savedCustomerUser,
+      chatToken: savedChatToken,
+      chatUser: savedChatUser,
+    };
+  } catch {
+    return { customerToken: '', customerUser: null, chatToken: '', chatUser: null };
+  }
+}
+
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
   const [categories, setCategories] = useState<Category[]>(CATEGORIES);
@@ -252,24 +319,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     DEFAULT_COMMUNICATION_CONFIG
   );
 
-  const [customerToken, setCustomerToken] = useState<string>(() => localStorage.getItem(STORAGE_KEYS.CUSTOMER_TOKEN) || '');
-  const [customerUser, setCustomerUser] = useState<CustomerAccount | null>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEYS.CUSTOMER_USER);
-      return raw ? (JSON.parse(raw) as CustomerAccount) : null;
-    } catch {
-      return null;
-    }
-  });
-  const [chatToken, setChatToken] = useState<string>(() => localStorage.getItem(STORAGE_KEYS.CHAT_TOKEN) || '');
-  const [chatUser, setChatUser] = useState<{ id?: number | string; name: string; companyName?: string; email: string; isPending: boolean } | null>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEYS.CHAT_USER);
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [initialAuth] = useState(readInitialCustomerAuth);
+  const [customerToken, setCustomerToken] = useState<string>(initialAuth.customerToken);
+  const [customerUser, setCustomerUser] = useState<CustomerAccount | null>(initialAuth.customerUser);
+  const [chatToken, setChatToken] = useState<string>(initialAuth.chatToken);
+  const [chatUser, setChatUser] = useState<StoredChatUser | null>(initialAuth.chatUser);
   const [remoteCustomerOrders, setRemoteCustomerOrders] = useState<Order[] | null>(null);
 
   const [cart, setCart] = useState<CartItem[]>(() => {
@@ -476,24 +530,71 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       !customerUser.isPendingApproval
   );
 
+  const handleSessionExpired = useCallback(
+    (reason?: string) => {
+      localStorage.removeItem(STORAGE_KEYS.CUSTOMER_TOKEN);
+      localStorage.removeItem(STORAGE_KEYS.CUSTOMER_USER);
+      localStorage.removeItem(STORAGE_KEYS.CHAT_TOKEN);
+      localStorage.removeItem(STORAGE_KEYS.CHAT_USER);
+      setCustomerToken('');
+      setCustomerUser(null);
+      setChatToken('');
+      setChatUser(null);
+      setRemoteCustomerOrders(null);
+      showToast(reason || 'Sua sessão expirou. Faça login novamente para continuar.', 'info');
+    },
+    [showToast]
+  );
+
   const refreshCustomerOrders = useCallback(async () => {
     const token = localStorage.getItem(STORAGE_KEYS.CUSTOMER_TOKEN) || '';
     if (!token || token.startsWith('local_') || customerUser?.isPendingApproval) {
       setRemoteCustomerOrders(null);
       return;
     }
-    const [profile, list] = await Promise.all([
-      fetchSincoCustomerProfile(token),
-      fetchSincoCustomerOrders(token),
-    ]);
-    if (profile) {
-      setCustomerUser(profile);
-      localStorage.setItem(STORAGE_KEYS.CUSTOMER_USER, JSON.stringify(profile));
+    if (isJwtExpired(token)) {
+      handleSessionExpired(
+        'Sua sessão expirou. Faça login novamente para atualizar seus dados e acessar o chat.'
+      );
+      return;
     }
-    if (list) {
-      setRemoteCustomerOrders(list);
+    try {
+      const [profile, list] = await Promise.all([
+        fetchSincoCustomerProfile(token),
+        fetchSincoCustomerOrders(token),
+      ]);
+      if (profile) {
+        const isPending =
+          profile.statusAprovacao === 'pendente' || profile.authorizedToOrder === false;
+        const normalizedProfile: CustomerAccount = {
+          ...profile,
+          isPendingApproval: isPending,
+        };
+        setCustomerUser(normalizedProfile);
+        localStorage.setItem(STORAGE_KEYS.CUSTOMER_USER, JSON.stringify(normalizedProfile));
+        if (!isPending) {
+          const cu: StoredChatUser = {
+            id: normalizedProfile.id,
+            name: normalizedProfile.name,
+            companyName: normalizedProfile.companyName,
+            email: normalizedProfile.email,
+            isPending: false,
+          };
+          localStorage.setItem(STORAGE_KEYS.CHAT_TOKEN, token);
+          localStorage.setItem(STORAGE_KEYS.CHAT_USER, JSON.stringify(cu));
+          setChatToken(token);
+          setChatUser(cu);
+        }
+      }
+      if (list) {
+        setRemoteCustomerOrders(list);
+      }
+    } catch (err) {
+      if (isUnauthorizedError(err)) {
+        handleSessionExpired('Sua sessão expirou. Faça login novamente.');
+      }
     }
-  }, [customerUser?.isPendingApproval]);
+  }, [customerUser?.isPendingApproval, handleSessionExpired]);
 
   useEffect(() => {
     if (customerToken && !customerToken.startsWith('local_') && !customerUser?.isPendingApproval) {
@@ -582,10 +683,21 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           isPendingApproval: false,
           authorizedToOrder: remote.customer.authorizedToOrder !== false,
         };
+        const cu: StoredChatUser = {
+          id: approvedCustomer.id,
+          name: approvedCustomer.name,
+          companyName: approvedCustomer.companyName,
+          email: approvedCustomer.email,
+          isPending: false,
+        };
         localStorage.setItem(STORAGE_KEYS.CUSTOMER_TOKEN, remote.token);
         localStorage.setItem(STORAGE_KEYS.CUSTOMER_USER, JSON.stringify(approvedCustomer));
+        localStorage.setItem(STORAGE_KEYS.CHAT_TOKEN, remote.token);
+        localStorage.setItem(STORAGE_KEYS.CHAT_USER, JSON.stringify(cu));
         setCustomerToken(remote.token);
         setCustomerUser(approvedCustomer);
+        setChatToken(remote.token);
+        setChatUser(cu);
         const list = await fetchSincoCustomerOrders(remote.token);
         setRemoteCustomerOrders(list || []);
         showToast('Cadastro realizado com sucesso no Canal do Cliente!', 'success');
@@ -762,10 +874,21 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           isPendingApproval: false,
           authorizedToOrder: remote.customer.authorizedToOrder !== false,
         };
+        const cu: StoredChatUser = {
+          id: approvedCustomer.id,
+          name: approvedCustomer.name,
+          companyName: approvedCustomer.companyName,
+          email: approvedCustomer.email,
+          isPending: false,
+        };
         localStorage.setItem(STORAGE_KEYS.CUSTOMER_TOKEN, remote.token);
         localStorage.setItem(STORAGE_KEYS.CUSTOMER_USER, JSON.stringify(approvedCustomer));
+        localStorage.setItem(STORAGE_KEYS.CHAT_TOKEN, remote.token);
+        localStorage.setItem(STORAGE_KEYS.CHAT_USER, JSON.stringify(cu));
         setCustomerToken(remote.token);
         setCustomerUser(approvedCustomer);
+        setChatToken(remote.token);
+        setChatUser(cu);
         const list = await fetchSincoCustomerOrders(remote.token);
         setRemoteCustomerOrders(list || []);
         return {
@@ -827,10 +950,21 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           isPendingApproval: false,
           authorizedToOrder: remote.customer.authorizedToOrder !== false,
         };
+        const cu: StoredChatUser = {
+          id: approvedCustomer.id,
+          name: approvedCustomer.name,
+          companyName: approvedCustomer.companyName,
+          email: approvedCustomer.email,
+          isPending: false,
+        };
         localStorage.setItem(STORAGE_KEYS.CUSTOMER_TOKEN, remote.token);
         localStorage.setItem(STORAGE_KEYS.CUSTOMER_USER, JSON.stringify(approvedCustomer));
+        localStorage.setItem(STORAGE_KEYS.CHAT_TOKEN, remote.token);
+        localStorage.setItem(STORAGE_KEYS.CHAT_USER, JSON.stringify(cu));
         setCustomerToken(remote.token);
         setCustomerUser(approvedCustomer);
+        setChatToken(remote.token);
+        setChatUser(cu);
         const list = await fetchSincoCustomerOrders(remote.token);
         setRemoteCustomerOrders(list || []);
         showToast(`Bem-vindo, ${approvedCustomer.name}!`, 'success');
@@ -1200,6 +1334,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     showToast('Dados sincronizados novamente com o SINCO!', 'info');
   };
 
+  const rawChatToken = isFullRemoteCustomer ? customerToken : chatToken;
+  const effectiveChatToken = rawChatToken && !isJwtExpired(rawChatToken) ? rawChatToken : '';
+  const effectiveChatUser: StoredChatUser | null = effectiveChatToken
+    ? isFullRemoteCustomer
+      ? {
+          id: customerUser!.id,
+          name: customerUser!.name,
+          companyName: customerUser!.companyName,
+          email: customerUser!.email,
+          isPending: false,
+        }
+      : chatUser
+    : null;
+
   return (
     <StoreContext.Provider
       value={{
@@ -1222,22 +1370,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         isCustomerAuthenticated,
         canPlaceOrder,
         isPendingCustomer,
-        chatToken: isFullRemoteCustomer ? customerToken : chatToken,
-        chatUser: isFullRemoteCustomer
-          ? {
-              id: customerUser!.id,
-              name: customerUser!.name,
-              companyName: customerUser!.companyName,
-              email: customerUser!.email,
-              isPending: false,
-            }
-          : chatUser,
+        chatToken: effectiveChatToken,
+        chatUser: effectiveChatUser,
         loginForChat,
         logoutChat,
         sendCartSummaryToCustomer,
         registerCustomer,
         loginCustomer,
         logoutCustomer,
+        handleSessionExpired,
         patchCustomerProfile,
         refreshCustomerOrders,
         addToCart,
