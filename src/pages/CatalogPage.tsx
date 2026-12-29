@@ -12,7 +12,7 @@ import { useStore } from '../context/StoreContext';
 import { ProductCard } from '../components/ProductCard';
 
 export const CatalogPage: React.FC = () => {
-  const { products, categories, isCartOpen } = useStore();
+  const { products, categories, isCartOpen, showPrices } = useStore();
   const [searchParams, setSearchParams] = useSearchParams();
   const productScrollRef = useRef<HTMLDivElement>(null);
 
@@ -101,12 +101,12 @@ export const CatalogPage: React.FC = () => {
         return true;
       })
       .sort((a, b) => {
-        if (sortBy === 'menor_preco') return a.price - b.price;
-        if (sortBy === 'maior_preco') return b.price - a.price;
+        if (showPrices && sortBy === 'menor_preco') return a.price - b.price;
+        if (showPrices && sortBy === 'maior_preco') return b.price - a.price;
         if (sortBy === 'codigo') return a.code.localeCompare(b.code);
         return (b.featured ? 1 : 0) - (a.featured ? 1 : 0);
       });
-  }, [products, selectedCategory, selectedVoltageGroup, searchQuery, sortBy]);
+  }, [products, selectedCategory, selectedVoltageGroup, searchQuery, sortBy, showPrices]);
 
   const FiltersContent = (
     <div className="space-y-5">
@@ -250,12 +250,18 @@ export const CatalogPage: React.FC = () => {
             </span>
           </div>
           <h1 className="font-heading font-black text-lg sm:text-2xl">
-            {activeCategoryObj ? activeCategoryObj.name : 'Loja Oficial ALIEM – Linha Completa'}
+            {activeCategoryObj
+              ? activeCategoryObj.name
+              : showPrices
+              ? 'Loja Oficial ALIEM – Linha Completa'
+              : 'Catálogo Oficial ALIEM – Linha Completa'}
           </h1>
           <p className="text-xs text-zinc-300 leading-relaxed line-clamp-2">
             {activeCategoryObj
               ? activeCategoryObj.description
-              : 'Compre online isoladores de baixa e média tensão, buchas de passagem, castanhas em premix, suportes de barramento e placas PRFV direto da fábrica.'}
+              : showPrices
+              ? 'Compre online isoladores de baixa e média tensão, buchas de passagem, castanhas em premix, suportes de barramento e placas PRFV direto da fábrica.'
+              : 'Explore isoladores de baixa e média tensão, buchas de passagem, castanhas em premix, suportes de barramento e placas PRFV e monte seu carrinho de orçamento direto com a fábrica.'}
           </p>
         </div>
 
@@ -302,13 +308,13 @@ export const CatalogPage: React.FC = () => {
             <div className="flex items-center gap-1.5 sm:gap-2">
               <ArrowUpDown className="w-4 h-4 text-slate-400 hidden sm:block" />
               <select
-                value={sortBy}
+                value={!showPrices && (sortBy === 'menor_preco' || sortBy === 'maior_preco') ? 'relevancia' : sortBy}
                 onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
                 className="text-xs font-semibold border border-slate-300 rounded-lg px-2.5 sm:px-3 py-1.5 bg-white text-slate-800 focus:outline-none focus:border-[#F7C51E]"
               >
                 <option value="relevancia">Ordenar: Destaques</option>
-                <option value="menor_preco">Menor Preço</option>
-                <option value="maior_preco">Maior Preço</option>
+                {showPrices && <option value="menor_preco">Menor Preço</option>}
+                {showPrices && <option value="maior_preco">Maior Preço</option>}
                 <option value="codigo">Código (A-Z)</option>
               </select>
             </div>

@@ -9,7 +9,7 @@ interface ProductCardProps {
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
-  const { addToCart, settings } = useStore();
+  const { addToCart, settings, isEcommerceEnabled, showPrices } = useStore();
   const pixPrice = product.price * (1 - settings.pixDiscountPercent / 100);
 
   const handleQuickAdd = (e: React.MouseEvent) => {
@@ -87,35 +87,58 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
 
         {/* Pricing & CTA */}
         <div className="pt-4 mt-4 border-t border-slate-100">
-          {product.oldPrice && product.oldPrice > product.price && (
-            <span className="text-xs text-slate-400 line-through block">
-              {formatBRL(product.oldPrice)}
-            </span>
-          )}
-          <div className="flex items-baseline justify-between">
-            <div>
-              <span className="text-lg font-heading font-extrabold text-slate-900">
-                {formatBRL(product.price)}
+          {showPrices ? (
+            <>
+              {product.oldPrice && product.oldPrice > product.price && (
+                <span className="text-xs text-slate-400 line-through block">
+                  {formatBRL(product.oldPrice)}
+                </span>
+              )}
+              <div className="flex items-baseline justify-between">
+                <div>
+                  <span className="text-lg font-heading font-extrabold text-slate-900">
+                    {formatBRL(product.price)}
+                  </span>
+                  <span className="text-xs text-slate-500 ml-1">/ {product.unit}</span>
+                </div>
+                <span className="text-[11px] font-semibold text-emerald-600">
+                  {product.stock > 0 ? `Em estoque (${product.stock})` : 'Sob encomenda'}
+                </span>
+              </div>
+              <p className="text-[11px] text-emerald-700 font-medium mt-0.5">
+                {formatBRL(pixPrice)} à vista no PIX ({settings.pixDiscountPercent}% OFF)
+              </p>
+            </>
+          ) : (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-heading font-extrabold uppercase tracking-wide text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
+                Sob Consulta
               </span>
-              <span className="text-xs text-slate-500 ml-1">/ {product.unit}</span>
+              <span className="text-[11px] font-semibold text-emerald-600">
+                {product.stock > 0 ? 'Em estoque' : 'Sob encomenda'}
+              </span>
             </div>
-            <span className="text-[11px] font-semibold text-emerald-600">
-              {product.stock > 0 ? `Em estoque (${product.stock})` : 'Sob encomenda'}
-            </span>
-          </div>
-          <p className="text-[11px] text-emerald-700 font-medium mt-0.5">
-            {formatBRL(pixPrice)} à vista no PIX ({settings.pixDiscountPercent}% OFF)
-          </p>
+          )}
 
           <div className="mt-3 flex gap-2">
-            <button
-              onClick={handleQuickAdd}
-              disabled={product.stock <= 0}
-              className="flex-1 bg-[#F7C51E] hover:bg-[#EEB908] disabled:bg-slate-200 text-zinc-900 font-heading font-bold text-xs uppercase tracking-wider py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <ShoppingCart className="w-4 h-4" />
-              <span>Comprar</span>
-            </button>
+            {isEcommerceEnabled ? (
+              <button
+                onClick={handleQuickAdd}
+                disabled={showPrices && product.stock <= 0}
+                className="flex-1 bg-[#F7C51E] hover:bg-[#EEB908] disabled:bg-slate-200 text-zinc-900 font-heading font-bold text-xs uppercase tracking-wider py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <ShoppingCart className="w-4 h-4" />
+                <span>{showPrices ? 'Comprar' : 'Orçar'}</span>
+              </button>
+            ) : (
+              <Link
+                to={`/produto/${product.id}`}
+                className="flex-1 bg-[#F7C51E] hover:bg-[#EEB908] text-zinc-900 font-heading font-bold text-xs uppercase tracking-wider py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <Eye className="w-4 h-4" />
+                <span>Ver Detalhes</span>
+              </Link>
+            )}
             <Link
               to={`/produto/${product.id}`}
               className="p-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors flex items-center justify-center"

@@ -69,6 +69,8 @@ export const EcommerceAgentChat: React.FC = () => {
     addToCart,
     isCartOpen,
     setIsCartOpen,
+    isEcommerceEnabled,
+    showPrices,
     showToast,
   } = useStore();
   const navigate = useNavigate();
@@ -214,14 +216,14 @@ export const EcommerceAgentChat: React.FC = () => {
         navigate(qs ? `/catalogo?${qs}` : '/catalogo');
       } else if (act.type === 'open_product') {
         navigate(`/produto/${encodeURIComponent(act.productSlug || act.productCode || '')}`);
-      } else if (act.type === 'add_to_cart' && act.productCode) {
+      } else if (act.type === 'add_to_cart' && act.productCode && isEcommerceEnabled) {
         const found = products.find(
           (p) => p.code.toUpperCase() === act.productCode?.toUpperCase()
         );
         if (found) {
           addToCart(found, act.quantity || 1, act.selectedVariant, undefined, act.price);
         }
-      } else if (act.type === 'open_cart') {
+      } else if (act.type === 'open_cart' && isEcommerceEnabled) {
         setIsCartOpen(true);
       }
     }
@@ -640,11 +642,18 @@ export const EcommerceAgentChat: React.FC = () => {
                         : status.welcomeMessage}
                     </p>
                     <div className="flex flex-wrap gap-1.5 pt-1">
-                      {[
-                        'Filtrar isoladores de média tensão',
-                        'Preço do MTS-64150',
-                        'Quais formas de pagamento aceitam?',
-                      ].map((sug) => (
+                      {(showPrices
+                        ? [
+                            'Filtrar isoladores de média tensão',
+                            'Preço do MTS-64150',
+                            'Quais formas de pagamento aceitam?',
+                          ]
+                        : [
+                            'Filtrar isoladores de média tensão',
+                            'Especificações do MTS-64150',
+                            'Adicionar MTS-64150 ao meu orçamento',
+                          ]
+                      ).map((sug) => (
                         <button
                           key={sug}
                           type="button"
@@ -709,17 +718,19 @@ export const EcommerceAgentChat: React.FC = () => {
                             )}
                             <div className="min-w-0 flex-1">
                               <p className="text-[11px] font-bold text-slate-900 truncate">
-                                {p.code} • {formatBRL(p.price)}
+                                {showPrices ? `${p.code} • ${formatBRL(p.price)}` : p.code}
                               </p>
                               <p className="text-[10px] text-slate-500 truncate">{p.name}</p>
                               <div className="flex items-center gap-1.5 mt-1">
-                                <button
-                                  type="button"
-                                  onClick={() => handleProductAdd(p)}
-                                  className="inline-flex items-center gap-0.5 text-[10px] font-bold px-2 py-0.5 rounded bg-zinc-900 text-[#F7C51E] cursor-pointer"
-                                >
-                                  <ShoppingCart className="w-2.5 h-2.5" /> Add
-                                </button>
+                                {isEcommerceEnabled && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleProductAdd(p)}
+                                    className="inline-flex items-center gap-0.5 text-[10px] font-bold px-2 py-0.5 rounded bg-zinc-900 text-[#F7C51E] cursor-pointer"
+                                  >
+                                    <ShoppingCart className="w-2.5 h-2.5" /> Add
+                                  </button>
+                                )}
                                 <Link
                                   to={`/produto/${encodeURIComponent(p.slug || p.code)}`}
                                   className="inline-flex items-center gap-0.5 text-[10px] font-bold px-2 py-0.5 rounded border border-slate-200 text-slate-700 hover:bg-slate-50"

@@ -4,7 +4,7 @@ import { Phone, Mail, MapPin, ShieldCheck, FileText, LogIn, ArrowUpRight } from 
 import { useStore } from '../context/StoreContext';
 
 export const Footer: React.FC = () => {
-  const { categories, settings } = useStore();
+  const { categories, settings, showPrices } = useStore();
 
   return (
     <footer className="bg-zinc-900 text-zinc-300 border-t-4 border-[#F7C51E] pb-16 md:pb-0">
@@ -33,7 +33,7 @@ export const Footer: React.FC = () => {
         <div>
           <h4 className="font-heading font-bold text-sm uppercase tracking-wider text-white mb-4 flex items-center gap-2">
             <span className="w-2 h-4 bg-[#F7C51E] rounded-sm inline-block" />
-            Navegação & Loja
+            {showPrices ? 'Navegação & Loja' : 'Navegação & Catálogo'}
           </h4>
           <ul className="space-y-2.5 text-sm">
             <li>
@@ -43,7 +43,7 @@ export const Footer: React.FC = () => {
             </li>
             <li>
               <Link to="/catalogo" className="hover:text-[#F7C51E] transition-colors">
-                Catálogo Completo (Compra Direta)
+                {showPrices ? 'Catálogo Completo (Compra Direta)' : 'Catálogo Completo de Produtos'}
               </Link>
             </li>
             <li>
@@ -62,11 +62,13 @@ export const Footer: React.FC = () => {
                 Peças Especiais Sob Desenho / Contato
               </Link>
             </li>
-            <li>
-              <Link to="/rastrear" className="hover:text-[#F7C51E] transition-colors">
-                Consultar Meus Pedidos
-              </Link>
-            </li>
+            {showPrices && (
+              <li>
+                <Link to="/rastrear" className="hover:text-[#F7C51E] transition-colors">
+                  Consultar Meus Pedidos
+                </Link>
+              </li>
+            )}
             <li className="pt-2">
               <Link
                 to="/cliente"

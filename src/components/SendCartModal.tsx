@@ -30,6 +30,7 @@ export interface BuildCartSummaryParams {
   totalWeightKg: number;
   customer?: CustomerAccount | null;
   notes?: string;
+  showPrices?: boolean;
 }
 
 export function buildCartSummaryText({
@@ -40,9 +41,14 @@ export function buildCartSummaryText({
   totalWeightKg,
   customer,
   notes,
+  showPrices = true,
 }: BuildCartSummaryParams): string {
   const lines: string[] = [];
-  lines.push('ALIEM Isoladores Elétricos — Resumo do Carrinho');
+  lines.push(
+    showPrices
+      ? 'ALIEM Isoladores Elétricos — Resumo do Carrinho'
+      : 'ALIEM Isoladores Elétricos — Solicitação de Orçamento (Carrinho)'
+  );
   lines.push('--------------------------------------------------');
   if (customer) {
     lines.push(`Cliente: ${customer.companyName || customer.name}`);
@@ -52,7 +58,7 @@ export function buildCartSummaryText({
     if (customer.document) lines.push(`Documento: ${customer.document}`);
     if (customer.email) lines.push(`E-mail: ${customer.email}`);
     if (customer.phone) lines.push(`Telefone/WhatsApp: ${customer.phone}`);
-    if (customer.statusAprovacao === 'pendente' || customer.isPendingApproval) {
+    if (showPrices && (customer.statusAprovacao === 'pendente' || customer.isPendingApproval)) {
       lines.push('Situação do cadastro: Aguardando aprovação no SINCO');
     }
     lines.push('--------------------------------------------------');
@@ -60,8 +66,9 @@ export function buildCartSummaryText({
 
   lines.push(`Itens (${items.length}):`);
   items.forEach((it, idx) => {
-    const itemTotal = it.price * it.quantity;
-    let line = `${idx + 1}. [${it.code}] ${it.name} — ${it.quantity}x ${formatBRL(it.price)} = ${formatBRL(itemTotal)}`;
+    let line = showPrices
+      ? `${idx + 1}. [${it.code}] ${it.name} — ${it.quantity}x ${formatBRL(it.price)} = ${formatBRL(it.price * it.quantity)}`
+      : `${idx + 1}. [${it.code}] ${it.name} — Qtd: ${it.quantity}`;
     if (it.selectedVariant) line += ` | Variante: ${it.selectedVariant}`;
     if (it.customNote) line += ` | Obs: ${it.customNote}`;
     lines.push(line);
@@ -69,8 +76,12 @@ export function buildCartSummaryText({
 
   lines.push('--------------------------------------------------');
   lines.push(`Peso técnico estimado: ${totalWeightKg.toFixed(2).replace('.', ',')} kg`);
-  lines.push(`Subtotal dos produtos: ${formatBRL(subtotal)}`);
-  lines.push(`Valor estimado no PIX (${pixDiscountPercent}% OFF): ${formatBRL(pixTotal)}`);
+  if (showPrices) {
+    lines.push(`Subtotal dos produtos: ${formatBRL(subtotal)}`);
+    lines.push(`Valor estimado no PIX (${pixDiscountPercent}% OFF): ${formatBRL(pixTotal)}`);
+  } else {
+    lines.push('Valores e condições comerciais: sob consulta com o setor de vendas ALIEM.');
+  }
 
   if (notes && notes.trim()) {
     lines.push('--------------------------------------------------');
@@ -78,7 +89,11 @@ export function buildCartSummaryText({
   }
 
   lines.push('');
-  lines.push('Obs.: Este resumo não constitui pedido fechado. A finalização de compra é liberada após aprovação do cadastro no SINCO da ALIEM.');
+  lines.push(
+    showPrices
+      ? 'Obs.: Este resumo não constitui pedido fechado. A finalização de compra é liberada após aprovação do cadastro no SINCO da ALIEM.'
+      : 'Obs.: Solicitação de orçamento enviada via catálogo online ALIEM (sem pagamento nesta etapa).'
+  );
   return lines.join('\n');
 }
 
@@ -98,6 +113,7 @@ export const SendCartModal: React.FC<SendCartModalProps> = ({
     cartSubtotal,
     cartWeight,
     settings,
+    showPrices,
     customerUser,
     sendCartSummaryToCustomer,
     showToast,
@@ -137,8 +153,9 @@ export const SendCartModal: React.FC<SendCartModalProps> = ({
         totalWeightKg: cartWeight,
         customer: customerUser,
         notes,
+        showPrices,
       }),
-    [cart, cartSubtotal, pixTotal, settings.pixDiscountPercent, cartWeight, customerUser, notes]
+    [cart, cartSubtotal, pixTotal, settings.pixDiscountPercent, cartWeight, customerUser, notes, showPrices]
   );
 
   if (!isOpen) return null;
@@ -224,7 +241,10 @@ export const SendCartModal: React.FC<SendCartModalProps> = ({
                 Enviar Carrinho por E-mail ou WhatsApp
               </h3>
               <p className="text-[11px] text-zinc-400">
-                {cart.length} {cart.length === 1 ? 'item' : 'itens'} • {formatBRL(cartSubtotal)}
+                {cart.length} {cart.length === 1 ? 'item' : 'itens'} •{' '}
+                {showPrices
+                  ? formatBRL(cartSubtotal)
+                  : `Peso est.: ${cartWeight.toFixed(2).replace('.', ',')} kg`}
               </p>
             </div>
           </div>

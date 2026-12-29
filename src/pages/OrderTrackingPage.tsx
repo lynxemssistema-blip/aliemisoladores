@@ -51,7 +51,7 @@ export const STATUS_CONFIG: Record<
 };
 
 export const OrderTrackingPage: React.FC = () => {
-  const { orders } = useStore();
+  const { orders, showPrices } = useStore();
   const [searchParams] = useSearchParams();
   const [filterText, setFilterText] = useState(searchParams.get('pedido') || '');
   const [docOrEmail, setDocOrEmail] = useState('');
@@ -184,9 +184,11 @@ export const OrderTrackingPage: React.FC = () => {
                           <span className="text-xs text-amber-700">({it.selectedVariant})</span>
                         )}
                       </div>
-                      <span className="font-semibold text-slate-900">
-                        {formatBRL(it.price * it.quantity)}
-                      </span>
+                      {showPrices && (
+                        <span className="font-semibold text-slate-900">
+                          {formatBRL(it.price * it.quantity)}
+                        </span>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -201,7 +203,7 @@ export const OrderTrackingPage: React.FC = () => {
                     )}
                   </div>
                   <div className="text-base font-heading font-black text-slate-900">
-                    Total: {formatBRL(order.total)}
+                    {showPrices ? `Total: ${formatBRL(order.total)}` : 'Valores sob consulta'}
                   </div>
                 </div>
               </div>

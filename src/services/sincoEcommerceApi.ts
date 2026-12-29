@@ -133,6 +133,8 @@ export async function fetchPublicConfig(): Promise<StoreSettings> {
       : rawEmail;
   return {
     ...cfg,
+    ecommerceEnabled: cfg.ecommerceEnabled !== undefined ? Boolean(cfg.ecommerceEnabled) : true,
+    showPrices: cfg.showPrices !== undefined ? Boolean(cfg.showPrices) : false,
     email: normalizedEmail,
     aboutImageUrl: resolveSincoMediaUrl(cfg.aboutImageUrl),
     heroBanners,
@@ -727,7 +729,24 @@ export async function markAdminMessageRead(token: string, id: string, read = tru
   });
 }
 
+export async function fetchAdminStoreMode(
+  token: string
+): Promise<{ ecommerceEnabled?: boolean; showPrices?: boolean }> {
+  const res = await requestJson<{
+    config_extra_json?: { ecommerceEnabled?: unknown; showPrices?: unknown };
+  }>(`${ADMIN_BASE}/config`, { headers: authHeaders(token) });
+  const extra = res?.config_extra_json || {};
+  return {
+    ...(extra.ecommerceEnabled !== undefined
+      ? { ecommerceEnabled: Boolean(extra.ecommerceEnabled) }
+      : {}),
+    ...(extra.showPrices !== undefined ? { showPrices: Boolean(extra.showPrices) } : {}),
+  };
+}
+
 export async function updateAdminSettings(token: string, partial: Partial<StoreSettings>): Promise<void> {
+  const hasModeUpdate =
+    partial.ecommerceEnabled !== undefined || partial.showPrices !== undefined;
   await requestJson(`${ADMIN_BASE}/config`, {
     method: 'PUT',
     headers: authHeaders(token),
@@ -740,6 +759,18 @@ export async function updateAdminSettings(token: string, partial: Partial<StoreS
       ...(partial.heroBannerSubtitle !== undefined ? { hero_subtitulo: partial.heroBannerSubtitle } : {}),
       ...(partial.workingHours !== undefined ? { horario_atendimento: partial.workingHours } : {}),
       ...(partial.slogan !== undefined ? { slogan: partial.slogan } : {}),
+      ...(hasModeUpdate
+        ? {
+            config_extra_json: {
+              ...(partial.ecommerceEnabled !== undefined
+                ? { ecommerceEnabled: Boolean(partial.ecommerceEnabled) }
+                : {}),
+              ...(partial.showPrices !== undefined
+                ? { showPrices: Boolean(partial.showPrices) }
+                : {}),
+            },
+          }
+        : {}),
     }),
   });
 }

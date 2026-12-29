@@ -38,6 +38,7 @@ import {
   deleteAdminOrder,
   fetchAdminMessages,
   markAdminMessageRead,
+  fetchAdminStoreMode,
   updateAdminSettings,
   DEFAULT_COMMUNICATION_CONFIG,
   fetchAdminCommunicationConfig,
@@ -87,6 +88,8 @@ interface StoreContextType {
   customerOrders: Order[];
   messages: ContactMessage[];
   settings: StoreSettings;
+  isEcommerceEnabled: boolean;
+  showPrices: boolean;
   isLoadingStore: boolean;
   isSincoConnected: boolean;
   isCartOpen: boolean;
@@ -347,16 +350,26 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const loadAdminData = useCallback(async (token: string) => {
-    const [admProds, admOrders, admMsgs, admComm] = await Promise.all([
+    const [admProds, admOrders, admMsgs, admComm, admMode] = await Promise.all([
       fetchAdminProducts(token),
       fetchAdminOrders(token),
       fetchAdminMessages(token),
       fetchAdminCommunicationConfig(token).catch(() => DEFAULT_COMMUNICATION_CONFIG),
+      fetchAdminStoreMode(token).catch(() => ({} as { ecommerceEnabled?: boolean; showPrices?: boolean })),
     ]);
     setProducts(admProds);
     setOrders(admOrders);
     setMessages(admMsgs);
     setCommunicationConfig(admComm);
+    if (admMode.ecommerceEnabled !== undefined || admMode.showPrices !== undefined) {
+      setSettings((prev) => ({
+        ...prev,
+        ...(admMode.ecommerceEnabled !== undefined
+          ? { ecommerceEnabled: admMode.ecommerceEnabled }
+          : {}),
+        ...(admMode.showPrices !== undefined ? { showPrices: admMode.showPrices } : {}),
+      }));
+    }
   }, []);
 
   const refreshStore = useCallback(async () => {
@@ -1135,6 +1148,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     );
   }, [customerUser, remoteCustomerOrders, orders]);
 
+  const isEcommerceEnabled = settings.ecommerceEnabled !== false;
+  const showPrices = isEcommerceEnabled && settings.showPrices === true;
+
+  useEffect(() => {
+    if (!isEcommerceEnabled && isCartOpen) {
+      setIsCartOpen(false);
+    }
+  }, [isEcommerceEnabled, isCartOpen]);
+
   const sendCartSummaryToCustomer = async (opts: {
     channel: 'email' | 'whatsapp' | 'ambos';
     email?: string;
@@ -1150,6 +1172,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       totalWeightKg: cartWeight,
       customer: customerUser,
       notes: opts.notes,
+      showPrices,
     });
     const activeToken =
       customerToken && !customerToken.startsWith('local_')
@@ -1299,7 +1322,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (adminToken) {
       await updateAdminSettings(adminToken, newSettings);
       const cfg = await fetchPublicConfig();
-      setSettings((prev) => ({ ...prev, ...cfg }));
+      setSettings((prev) => ({
+        ...prev,
+        ...cfg,
+        ...(newSettings.ecommerceEnabled !== undefined
+          ? { ecommerceEnabled: newSettings.ecommerceEnabled }
+          : {}),
+        ...(newSettings.showPrices !== undefined
+          ? { showPrices: newSettings.showPrices }
+          : {}),
+      }));
     } else {
       setSettings((prev) => ({ ...prev, ...newSettings }));
     }
@@ -1358,6 +1390,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         customerOrders,
         messages,
         settings,
+        isEcommerceEnabled,
+        showPrices,
         isLoadingStore,
         isSincoConnected,
         isCartOpen,

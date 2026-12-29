@@ -4,6 +4,8 @@ const WP = 'https://aliem.com.br/wp-content/uploads';
 
 export const INITIAL_SETTINGS: StoreSettings = {
   activeStyle: 'original',
+  ecommerceEnabled: true,
+  showPrices: false,
   companyName: 'ALIEM Indústria e Comércio Ltda.',
   tradeName: 'ALIEM',
   slogan: 'Soluções em Isoladores',

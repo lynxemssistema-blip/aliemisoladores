@@ -112,6 +112,10 @@ export const AdminPage: React.FC = () => {
   const [formFeatured, setFormFeatured] = useState(false);
 
   // Settings Form State
+  const [cfgEcommerceEnabled, setCfgEcommerceEnabled] = useState(
+    settings.ecommerceEnabled !== false
+  );
+  const [cfgShowPrices, setCfgShowPrices] = useState(settings.showPrices === true);
   const [cfgPixDiscount, setCfgPixDiscount] = useState(String(settings.pixDiscountPercent));
   const [cfgFreeShipping, setCfgFreeShipping] = useState(String(settings.freeShippingThreshold));
   const [cfgPhone1, setCfgPhone1] = useState(settings.phone1);
@@ -159,6 +163,8 @@ export const AdminPage: React.FC = () => {
   const [commSaveError, setCommSaveError] = useState('');
 
   useEffect(() => {
+    setCfgEcommerceEnabled(settings.ecommerceEnabled !== false);
+    setCfgShowPrices(settings.showPrices === true);
     setCfgPixDiscount(String(settings.pixDiscountPercent));
     setCfgFreeShipping(String(settings.freeShippingThreshold));
     setCfgPhone1(settings.phone1);
@@ -1192,6 +1198,98 @@ export const AdminPage: React.FC = () => {
         {/* TAB 5: STORE SETTINGS */}
         {activeTab === 'config' && (
           <div className="max-w-4xl space-y-6">
+            {/* Card 0: Modo do Site & Exibição de Valores */}
+            <div className="bg-white rounded-2xl border-2 border-[#F7C51E] p-6 sm:p-8 space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-heading font-extrabold text-lg text-slate-900">
+                    Modo do Site &amp; Exibição de Valores
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Controle se o site exibe preços e pagamento ou funciona como catálogo com carrinho de orçamento enviado direto para vendas ALIEM.
+                  </p>
+                </div>
+                <span
+                  className={`text-[10px] font-heading font-bold uppercase tracking-wider px-3 py-1 rounded-full border ${
+                    !cfgEcommerceEnabled
+                      ? 'bg-slate-100 text-slate-700 border-slate-300'
+                      : cfgShowPrices
+                      ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                      : 'bg-amber-100 text-amber-900 border-amber-300'
+                  }`}
+                >
+                  {!cfgEcommerceEnabled
+                    ? 'Catálogo Técnico'
+                    : cfgShowPrices
+                    ? 'E-commerce Completo (c/ Valores)'
+                    : 'Orçamento (Sem Preços)'}
+                </span>
+              </div>
+
+              <div className="space-y-3">
+                <label className="flex items-start gap-3 p-4 rounded-xl border border-slate-200 hover:border-amber-300 cursor-pointer bg-slate-50/70">
+                  <input
+                    type="checkbox"
+                    checked={cfgEcommerceEnabled}
+                    onChange={(e) => {
+                      const enabled = e.target.checked;
+                      setCfgEcommerceEnabled(enabled);
+                      if (!enabled) setCfgShowPrices(false);
+                    }}
+                    className="w-4 h-4 mt-0.5 accent-zinc-900"
+                  />
+                  <div>
+                    <span className="block text-sm font-bold text-slate-900">
+                      Ativar Carrinho / E-commerce no site
+                    </span>
+                    <span className="block text-xs text-slate-500 mt-0.5">
+                      Permite ao visitante ou cliente montar o carrinho de orçamento/compra no catálogo e pelo Consultor Aliem. O chat de IA permanece ativo mesmo se desmarcado.
+                    </span>
+                  </div>
+                </label>
+
+                <label
+                  className={`flex items-start gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50/70 ${
+                    cfgEcommerceEnabled
+                      ? 'hover:border-emerald-300 cursor-pointer'
+                      : 'opacity-50 cursor-not-allowed'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    disabled={!cfgEcommerceEnabled}
+                    checked={cfgEcommerceEnabled && cfgShowPrices}
+                    onChange={(e) => setCfgShowPrices(e.target.checked)}
+                    className="w-4 h-4 mt-0.5 accent-emerald-600"
+                  />
+                  <div>
+                    <span className="block text-sm font-bold text-slate-900">
+                      Exibir Valores (R$) e Finalização de Pagamento
+                    </span>
+                    <span className="block text-xs text-slate-500 mt-0.5">
+                      Quando <strong>desmarcado (padrão)</strong>, o cliente monta o carrinho normalmente sem ver preços nem pagamento e envia a lista para o setor de vendas ALIEM (caixa de mensagens do SINCO).
+                    </span>
+                  </div>
+                </label>
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  updateSettings({
+                    ecommerceEnabled: cfgEcommerceEnabled,
+                    showPrices: cfgEcommerceEnabled ? cfgShowPrices : false,
+                    pixDiscountPercent: Number(cfgPixDiscount) || 0,
+                    freeShippingThreshold: Number(cfgFreeShipping) || 0,
+                    heroBannerTitle: cfgHeroTitle,
+                  })
+                }
+                className="bg-zinc-900 hover:bg-zinc-800 text-[#F7C51E] font-heading font-extrabold text-xs uppercase tracking-wider px-6 py-3 rounded-xl shadow flex items-center gap-2 cursor-pointer"
+              >
+                <Save className="w-4 h-4" /> Salvar Modo do Site
+              </button>
+            </div>
+
             {/* Card 1: Parâmetros Comerciais e Institucionais */}
             <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 space-y-6">
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-3">
@@ -1288,6 +1386,8 @@ export const AdminPage: React.FC = () => {
                 type="button"
                 onClick={() =>
                   updateSettings({
+                    ecommerceEnabled: cfgEcommerceEnabled,
+                    showPrices: cfgEcommerceEnabled ? cfgShowPrices : false,
                     pixDiscountPercent: Number(cfgPixDiscount) || 0,
                     freeShippingThreshold: Number(cfgFreeShipping) || 0,
                     heroBannerTitle: cfgHeroTitle,

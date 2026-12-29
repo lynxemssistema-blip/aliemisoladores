@@ -29,6 +29,8 @@ export const Header: React.FC = () => {
     isCartOpen,
     setIsCartOpen,
     settings,
+    isEcommerceEnabled,
+    showPrices,
     isAdminAuthenticated,
     adminUser,
     logoutAdmin,
@@ -194,7 +196,7 @@ export const Header: React.FC = () => {
                 />
                 <div className="hidden xl:block border-l border-slate-200 pl-3">
                   <span className="block text-[11px] font-heading font-bold tracking-wider uppercase text-amber-600">
-                    Loja Direta da Fábrica
+                    {showPrices ? 'Loja Direta da Fábrica' : 'Catálogo Direto da Fábrica'}
                   </span>
                   <span className="block text-xs text-slate-500">
                     Isoladores BT, MT & Peças Técnicas
@@ -235,29 +237,33 @@ export const Header: React.FC = () => {
                 {mobileSearchOpen ? <X className="w-5 h-5" /> : <Search className="w-5 h-5" />}
               </button>
 
-              <button
-                type="button"
-                onClick={() => setIsCartOpen(!isCartOpen)}
-                aria-expanded={isCartOpen}
-                className={`relative flex items-center gap-2.5 sm:gap-3 bg-zinc-900 hover:bg-zinc-800 text-white px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl transition-all shadow-sm cursor-pointer group ${
-                  isCartOpen ? 'ring-2 ring-[#F7C51E]' : ''
-                }`}
-              >
-                <div className="relative">
-                  <ShoppingCart className="w-5 h-5 text-[#F7C51E] group-hover:scale-105 transition-transform" />
-                  <span className="absolute -top-2 -right-2 bg-[#F7C51E] text-zinc-900 text-[10px] sm:text-[11px] font-extrabold w-4.5 h-4.5 sm:w-5 sm:h-5 rounded-full flex items-center justify-center shadow">
-                    {cartCount}
-                  </span>
-                </div>
-                <div className="hidden sm:block text-left leading-tight">
-                  <span className="block text-[10px] uppercase tracking-wider text-zinc-400">
-                    Carrinho
-                  </span>
-                  <span className="block text-xs sm:text-sm font-heading font-bold text-white">
-                    {formatBRL(cartSubtotal)}
-                  </span>
-                </div>
-              </button>
+              {isEcommerceEnabled && (
+                <button
+                  type="button"
+                  onClick={() => setIsCartOpen(!isCartOpen)}
+                  aria-expanded={isCartOpen}
+                  className={`relative flex items-center gap-2.5 sm:gap-3 bg-zinc-900 hover:bg-zinc-800 text-white px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl transition-all shadow-sm cursor-pointer group ${
+                    isCartOpen ? 'ring-2 ring-[#F7C51E]' : ''
+                  }`}
+                >
+                  <div className="relative">
+                    <ShoppingCart className="w-5 h-5 text-[#F7C51E] group-hover:scale-105 transition-transform" />
+                    <span className="absolute -top-2 -right-2 bg-[#F7C51E] text-zinc-900 text-[10px] sm:text-[11px] font-extrabold w-4.5 h-4.5 sm:w-5 sm:h-5 rounded-full flex items-center justify-center shadow">
+                      {cartCount}
+                    </span>
+                  </div>
+                  <div className="hidden sm:block text-left leading-tight">
+                    <span className="block text-[10px] uppercase tracking-wider text-zinc-400">
+                      {showPrices ? 'Carrinho' : 'Orçamento'}
+                    </span>
+                    <span className="block text-xs sm:text-sm font-heading font-bold text-white">
+                      {showPrices
+                        ? formatBRL(cartSubtotal)
+                        : `${cartCount} ${cartCount === 1 ? 'item' : 'itens'}`}
+                    </span>
+                  </div>
+                </button>
+              )}
             </div>
           </div>
 
@@ -387,7 +393,7 @@ export const Header: React.FC = () => {
                     : 'text-zinc-300 hover:text-white'
                 }`}
               >
-                Loja & Produtos
+                {showPrices ? 'Loja & Produtos' : 'Catálogo & Produtos'}
               </Link>
               <Link
                 to="/catalogo?categoria=isoladores-mt"
@@ -439,12 +445,14 @@ export const Header: React.FC = () => {
               </Link>
             </div>
 
-            <div className="text-xs text-zinc-300 font-medium hidden 2xl:block">
-              <span className="text-[#F7C51E] font-bold">
-                {settings.pixDiscountPercent}% OFF
-              </span>{' '}
-              no PIX • Frete Grátis acima de {formatBRL(settings.freeShippingThreshold)}
-            </div>
+            {showPrices && (
+              <div className="text-xs text-zinc-300 font-medium hidden 2xl:block">
+                <span className="text-[#F7C51E] font-bold">
+                  {settings.pixDiscountPercent}% OFF
+                </span>{' '}
+                no PIX • Frete Grátis acima de {formatBRL(settings.freeShippingThreshold)}
+              </div>
+            )}
           </div>
         </nav>
       </header>
@@ -663,14 +671,24 @@ export const Header: React.FC = () => {
           <span>Produtos</span>
         </Link>
 
-        <button
-          type="button"
-          onClick={() => setIsCartOpen(true)}
-          className="flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-bold text-zinc-900 bg-[#F7C51E] relative shadow"
-        >
-          <ShoppingCart className="w-4.5 h-4.5 mb-0.5" />
-          <span>Carrinho ({cartCount})</span>
-        </button>
+        {isEcommerceEnabled ? (
+          <button
+            type="button"
+            onClick={() => setIsCartOpen(true)}
+            className="flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-bold text-zinc-900 bg-[#F7C51E] relative shadow"
+          >
+            <ShoppingCart className="w-4.5 h-4.5 mb-0.5" />
+            <span>{showPrices ? `Carrinho (${cartCount})` : `Orçamento (${cartCount})`}</span>
+          </button>
+        ) : (
+          <Link
+            to="/contato"
+            className="flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-bold text-zinc-900 bg-[#F7C51E] relative shadow"
+          >
+            <Phone className="w-4.5 h-4.5 mb-0.5" />
+            <span>Orçar</span>
+          </Link>
+        )}
 
         <Link
           to={isAdminAuthenticated ? '/admin' : '/cliente'}

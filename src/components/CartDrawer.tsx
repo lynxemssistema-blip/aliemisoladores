@@ -28,13 +28,15 @@ export const CartDrawer: React.FC = () => {
     cartSubtotal,
     cartWeight,
     settings,
+    isEcommerceEnabled,
+    showPrices,
     isCustomerAuthenticated,
     isPendingCustomer,
   } = useStore();
   const navigate = useNavigate();
   const [sendModalChannel, setSendModalChannel] = useState<'email' | 'whatsapp' | 'ambos' | null>(null);
 
-  if (!isCartOpen) return null;
+  if (!isEcommerceEnabled || !isCartOpen) return null;
 
   const remainingForFreeShipping = Math.max(
     0,
@@ -63,7 +65,7 @@ export const CartDrawer: React.FC = () => {
             <div className="flex items-center gap-2.5">
               <ShoppingBag className="w-5 h-5 text-[#F7C51E]" />
               <h2 className="font-heading font-bold text-base uppercase tracking-wide">
-                Carrinho de Compras
+                {showPrices ? 'Carrinho de Compras' : 'Carrinho de Orçamento'}
               </h2>
             </div>
             <button
@@ -76,7 +78,7 @@ export const CartDrawer: React.FC = () => {
           </div>
 
           {/* Free Shipping Progress Bar */}
-          {cart.length > 0 && (
+          {showPrices && cart.length > 0 && (
             <div className="px-6 py-3 bg-amber-50 border-b border-amber-200/70">
               <div className="flex items-center gap-2 text-xs font-semibold text-zinc-800 mb-1.5">
                 <Truck className="w-4 h-4 text-amber-600 shrink-0" />
@@ -190,14 +192,16 @@ export const CartDrawer: React.FC = () => {
                         </button>
                       </div>
 
-                      <div className="text-right">
-                        <p className="text-[11px] text-slate-400">
-                          {formatBRL(item.price)} / un
-                        </p>
-                        <p className="text-sm font-heading font-bold text-slate-900">
-                          {formatBRL(item.price * item.quantity)}
-                        </p>
-                      </div>
+                      {showPrices && (
+                        <div className="text-right">
+                          <p className="text-[11px] text-slate-400">
+                            {formatBRL(item.price)} / un
+                          </p>
+                          <p className="text-sm font-heading font-bold text-slate-900">
+                            {formatBRL(item.price * item.quantity)}
+                          </p>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -210,27 +214,63 @@ export const CartDrawer: React.FC = () => {
             <div className="border-t border-slate-200 p-6 bg-slate-50 space-y-4">
               <div className="space-y-1.5 text-sm">
                 <div className="flex justify-between text-slate-500 text-xs">
+                  <span>Total de peças:</span>
+                  <span className="font-bold text-slate-700">
+                    {cart.reduce((s, it) => s + it.quantity, 0)} un
+                  </span>
+                </div>
+                <div className="flex justify-between text-slate-500 text-xs">
                   <span>Peso técnico estimado:</span>
                   <span>{cartWeight.toFixed(2).replace('.', ',')} kg</span>
                 </div>
-                <div className="flex justify-between text-slate-700 font-medium">
-                  <span>Subtotal dos produtos:</span>
-                  <span className="font-heading font-bold text-slate-900 text-base">
-                    {formatBRL(cartSubtotal)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 text-xs text-emerald-800">
-                  <span className="flex items-center gap-1.5 font-semibold">
-                    <Percent className="w-3.5 h-3.5" /> Valor no PIX ({settings.pixDiscountPercent}% OFF):
-                  </span>
-                  <span className="font-heading font-extrabold text-sm">
-                    {formatBRL(pixPrice)}
-                  </span>
-                </div>
+                {showPrices ? (
+                  <>
+                    <div className="flex justify-between text-slate-700 font-medium">
+                      <span>Subtotal dos produtos:</span>
+                      <span className="font-heading font-bold text-slate-900 text-base">
+                        {formatBRL(cartSubtotal)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 text-xs text-emerald-800">
+                      <span className="flex items-center gap-1.5 font-semibold">
+                        <Percent className="w-3.5 h-3.5" /> Valor no PIX ({settings.pixDiscountPercent}% OFF):
+                      </span>
+                      <span className="font-heading font-extrabold text-sm">
+                        {formatBRL(pixPrice)}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-[11px] text-amber-900 font-semibold">
+                    Valores e condições comerciais sob consulta com o setor de vendas ALIEM.
+                  </div>
+                )}
               </div>
 
               <div className="space-y-2">
-                {isPendingCustomer ? (
+                {!showPrices ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsCartOpen(false);
+                        navigate('/checkout');
+                      }}
+                      className="w-full py-3.5 px-4 bg-[#F7C51E] hover:bg-[#EEB908] text-zinc-900 font-heading font-extrabold text-xs uppercase tracking-wider rounded-xl shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    >
+                      <Send className="w-4 h-4" />
+                      <span>Enviar Carrinho para Vendas ALIEM</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSendModalChannel('ambos')}
+                      className="w-full py-2 px-3 border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Mail className="w-3.5 h-3.5 text-amber-600" />
+                      <span>Enviar cópia no meu E-mail / WhatsApp</span>
+                    </button>
+                  </>
+                ) : isPendingCustomer ? (
                   <div className="space-y-2">
                     <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 flex items-start gap-2">
                       <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
@@ -290,7 +330,7 @@ export const CartDrawer: React.FC = () => {
                     onClick={() => setIsCartOpen(false)}
                     className="text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
                   >
-                    Continuar comprando
+                    {showPrices ? 'Continuar comprando' : 'Continuar explorando'}
                   </button>
                   <button
                     onClick={clearCart}

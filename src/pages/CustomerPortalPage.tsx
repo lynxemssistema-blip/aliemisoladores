@@ -63,6 +63,8 @@ export const CustomerPortalPage: React.FC = () => {
     handleSessionExpired,
     refreshCustomerOrders,
     cartCount,
+    isEcommerceEnabled,
+    showPrices,
     showToast,
   } = useStore();
   const navigate = useNavigate();
@@ -213,7 +215,17 @@ export const CustomerPortalPage: React.FC = () => {
             <span>Atualizar Status (SINCO)</span>
           </button>
 
-          {cartCount > 0 && canPlaceOrder && (
+          {cartCount > 0 && isEcommerceEnabled && !showPrices && (
+            <Link
+              to="/checkout"
+              className="inline-flex items-center gap-2 bg-[#F7C51E] hover:bg-[#EEB908] text-zinc-900 px-4 py-2.5 rounded-xl text-xs font-heading font-extrabold uppercase"
+            >
+              <Send className="w-4 h-4" />
+              <span>Enviar Carrinho para Vendas ({cartCount})</span>
+            </Link>
+          )}
+
+          {cartCount > 0 && showPrices && canPlaceOrder && (
             <Link
               to="/checkout"
               className="inline-flex items-center gap-2 bg-[#F7C51E] hover:bg-[#EEB908] text-zinc-900 px-4 py-2.5 rounded-xl text-xs font-heading font-extrabold uppercase"
@@ -223,7 +235,7 @@ export const CustomerPortalPage: React.FC = () => {
             </Link>
           )}
 
-          {cartCount > 0 && isPendingCustomer && (
+          {cartCount > 0 && showPrices && isPendingCustomer && (
             <button
               type="button"
               onClick={() => setSendModalChannel('ambos')}
@@ -446,7 +458,7 @@ export const CustomerPortalPage: React.FC = () => {
                     <div className="text-right">
                       <span className="block text-[11px] text-slate-400 uppercase">Valor Total</span>
                       <span className="font-heading font-black text-lg text-emerald-700">
-                        {formatBRL(order.total)}
+                        {showPrices ? formatBRL(order.total) : 'Sob consulta'}
                       </span>
                     </div>
                   </div>
@@ -496,9 +508,11 @@ export const CustomerPortalPage: React.FC = () => {
                             <span className="text-[11px] text-amber-700">({it.selectedVariant})</span>
                           )}
                         </div>
-                        <span className="font-semibold text-slate-900 shrink-0">
-                          {formatBRL(it.price * it.quantity)}
-                        </span>
+                        {showPrices && (
+                          <span className="font-semibold text-slate-900 shrink-0">
+                            {formatBRL(it.price * it.quantity)}
+                          </span>
+                        )}
                       </div>
                     ))}
                   </div>

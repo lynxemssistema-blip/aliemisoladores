@@ -17,7 +17,7 @@ import { ProductCard } from '../components/ProductCard';
 
 export const ProductDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const { products, addToCart, settings } = useStore();
+  const { products, addToCart, settings, isEcommerceEnabled, showPrices } = useStore();
   const navigate = useNavigate();
 
   const product = products.find(
@@ -263,60 +263,76 @@ export const ProductDetailPage: React.FC = () => {
           </div>
 
           {/* Pricing Card */}
-          <div className="bg-slate-50 rounded-2xl p-5 border border-slate-200 space-y-2">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <div>
-                {product.oldPrice && product.oldPrice > unitPrice && (
-                  <span className="text-xs text-slate-400 line-through block">
-                    De: {formatBRL(product.oldPrice)}
-                  </span>
-                )}
-                <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-heading font-black text-slate-900">
-                    {formatBRL(effectiveUnitPrice)}
-                  </span>
-                  <span className="text-sm text-slate-500">/ {product.unit}</span>
-                  {bulkDiscountRate > 0 && (
-                    <span className="bg-emerald-600 text-white text-[11px] font-bold px-2 py-0.5 rounded">
-                      -{Math.round(bulkDiscountRate * 100)}% Lote Atacado
+          {showPrices ? (
+            <div className="bg-slate-50 rounded-2xl p-5 border border-slate-200 space-y-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div>
+                  {product.oldPrice && product.oldPrice > unitPrice && (
+                    <span className="text-xs text-slate-400 line-through block">
+                      De: {formatBRL(product.oldPrice)}
                     </span>
                   )}
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-3xl font-heading font-black text-slate-900">
+                      {formatBRL(effectiveUnitPrice)}
+                    </span>
+                    <span className="text-sm text-slate-500">/ {product.unit}</span>
+                    {bulkDiscountRate > 0 && (
+                      <span className="bg-emerald-600 text-white text-[11px] font-bold px-2 py-0.5 rounded">
+                        -{Math.round(bulkDiscountRate * 100)}% Lote Atacado
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-full">
+                    <Check className="w-3.5 h-3.5" /> Estoque Fábrica: {product.stock} {product.unit}
+                  </span>
                 </div>
               </div>
-              <div className="text-right">
-                <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-full">
-                  <Check className="w-3.5 h-3.5" /> Estoque Fábrica: {product.stock} {product.unit}
+
+              <p className="text-xs text-emerald-700 font-semibold">
+                ou <strong>{formatBRL(pixPrice * (1 - bulkDiscountRate))}</strong> à vista no PIX (
+                {settings.pixDiscountPercent}% de desconto adicional) • Faturamento sob autorização no cadastro ALIEM
+              </p>
+
+              {/* Tiered Pricing Hint */}
+              <div className="pt-2 flex flex-wrap gap-2 text-[11px]">
+                <span
+                  className={`px-2.5 py-1 rounded-md border ${
+                    quantity >= 20 && quantity < 50
+                      ? 'bg-amber-100 border-amber-400 font-bold text-zinc-900'
+                      : 'bg-white border-slate-200 text-slate-600'
+                  }`}
+                >
+                  20+ un: <strong>5% OFF</strong> ({formatBRL(unitPrice * 0.95)}/un)
+                </span>
+                <span
+                  className={`px-2.5 py-1 rounded-md border ${
+                    quantity >= 50
+                      ? 'bg-amber-100 border-amber-400 font-bold text-zinc-900'
+                      : 'bg-white border-slate-200 text-slate-600'
+                  }`}
+                >
+                  50+ un: <strong>8% OFF</strong> ({formatBRL(unitPrice * 0.92)}/un)
                 </span>
               </div>
             </div>
-
-            <p className="text-xs text-emerald-700 font-semibold">
-              ou <strong>{formatBRL(pixPrice * (1 - bulkDiscountRate))}</strong> à vista no PIX (
-              {settings.pixDiscountPercent}% de desconto adicional) • Faturamento sob autorização no cadastro ALIEM
-            </p>
-
-            {/* Tiered Pricing Hint */}
-            <div className="pt-2 flex flex-wrap gap-2 text-[11px]">
-              <span
-                className={`px-2.5 py-1 rounded-md border ${
-                  quantity >= 20 && quantity < 50
-                    ? 'bg-amber-100 border-amber-400 font-bold text-zinc-900'
-                    : 'bg-white border-slate-200 text-slate-600'
-                }`}
-              >
-                20+ un: <strong>5% OFF</strong> ({formatBRL(unitPrice * 0.95)}/un)
-              </span>
-              <span
-                className={`px-2.5 py-1 rounded-md border ${
-                  quantity >= 50
-                    ? 'bg-amber-100 border-amber-400 font-bold text-zinc-900'
-                    : 'bg-white border-slate-200 text-slate-600'
-                }`}
-              >
-                50+ un: <strong>8% OFF</strong> ({formatBRL(unitPrice * 0.92)}/un)
+          ) : (
+            <div className="bg-amber-50/70 rounded-2xl p-5 border border-amber-200 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <span className="inline-flex items-center gap-1.5 text-xs font-heading font-extrabold uppercase tracking-wider text-amber-800">
+                  Orçamento Direto de Fábrica
+                </span>
+                <p className="text-xs text-slate-700 leading-relaxed">
+                  Valores e condições comerciais sob consulta direta com a equipe de vendas ALIEM.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-full shrink-0">
+                <Check className="w-3.5 h-3.5" /> Estoque Fábrica: {product.stock > 0 ? `${product.stock} ${product.unit}` : 'Sob encomenda'}
               </span>
             </div>
-          </div>
+          )}
 
           {/* Variants Selector */}
           {product.variants && product.variants.length > 0 && (
@@ -357,7 +373,7 @@ export const ProductDetailPage: React.FC = () => {
                           </span>
                         )}
                       </span>
-                      {hasDistinctVariantPrices && (
+                      {showPrices && hasDistinctVariantPrices && (
                         <span className="font-heading font-extrabold text-zinc-900 shrink-0">
                           {formatBRL(vPrice)}
                         </span>
@@ -387,46 +403,62 @@ export const ProductDetailPage: React.FC = () => {
           )}
 
           {/* Quantity & Action Buttons */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
-            <div className="flex items-center border-2 border-slate-300 rounded-xl bg-white w-fit">
+          {isEcommerceEnabled ? (
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
+              <div className="flex items-center border-2 border-slate-300 rounded-xl bg-white w-fit">
+                <button
+                  onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                  className="p-3 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+                <input
+                  type="number"
+                  min={1}
+                  value={quantity}
+                  onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                  className="w-16 text-center font-heading font-bold text-sm focus:outline-none"
+                />
+                <button
+                  onClick={() => setQuantity(quantity + 1)}
+                  className="p-3 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </div>
+
               <button
-                onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                className="p-3 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                onClick={() => handleAdd(false)}
+                disabled={showPrices && product.stock <= 0}
+                className="flex-1 bg-[#F7C51E] hover:bg-[#EEB908] text-zinc-900 font-heading font-extrabold text-xs uppercase tracking-wider py-4 px-6 rounded-xl shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
-                <Minus className="w-4 h-4" />
+                <ShoppingCart className="w-4 h-4" />
+                <span>
+                  {showPrices
+                    ? `Adicionar ao Carrinho (${formatBRL(effectiveUnitPrice * quantity)})`
+                    : 'Adicionar ao Orçamento'}
+                </span>
               </button>
-              <input
-                type="number"
-                min={1}
-                value={quantity}
-                onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
-                className="w-16 text-center font-heading font-bold text-sm focus:outline-none"
-              />
+
               <button
-                onClick={() => setQuantity(quantity + 1)}
-                className="p-3 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                onClick={() => handleAdd(true)}
+                disabled={showPrices && product.stock <= 0}
+                className="bg-zinc-900 hover:bg-zinc-800 text-white font-heading font-bold text-xs uppercase tracking-wider py-4 px-6 rounded-xl transition-all cursor-pointer"
               >
-                <Plus className="w-4 h-4" />
+                {showPrices ? 'Comprar Agora' : 'Enviar para Vendas ALIEM'}
               </button>
             </div>
-
-            <button
-              onClick={() => handleAdd(false)}
-              disabled={product.stock <= 0}
-              className="flex-1 bg-[#F7C51E] hover:bg-[#EEB908] text-zinc-900 font-heading font-extrabold text-xs uppercase tracking-wider py-4 px-6 rounded-xl shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer"
-            >
-              <ShoppingCart className="w-4 h-4" />
-              <span>Adicionar ao Carrinho ({formatBRL(effectiveUnitPrice * quantity)})</span>
-            </button>
-
-            <button
-              onClick={() => handleAdd(true)}
-              disabled={product.stock <= 0}
-              className="bg-zinc-900 hover:bg-zinc-800 text-white font-heading font-bold text-xs uppercase tracking-wider py-4 px-6 rounded-xl transition-all cursor-pointer"
-            >
-              Comprar Agora
-            </button>
-          </div>
+          ) : (
+            <div className="pt-2">
+              <Link
+                to="/contato"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[#F7C51E] hover:bg-[#EEB908] text-zinc-900 font-heading font-extrabold text-xs uppercase tracking-wider py-4 px-7 rounded-xl shadow-md transition-all"
+              >
+                <Wrench className="w-4 h-4" />
+                <span>Solicitar Orçamento com a Engenharia ALIEM</span>
+              </Link>
+            </div>
+          )}
 
           {/* Trust Microcopy */}
           <div className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-100 text-xs text-slate-600">

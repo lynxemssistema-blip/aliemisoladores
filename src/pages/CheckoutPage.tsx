@@ -14,16 +14,21 @@ import {
   Mail,
   MessageCircle,
   Send,
+  Copy,
+  AlertCircle,
+  Loader2,
 } from 'lucide-react';
 import { useStore, formatBRL } from '../context/StoreContext';
 import {
   validateCpfOrCnpj,
   isValidBrazilianPhone,
+  formatBrazilianPhone,
   isValidEmail,
+  onlyDigits,
 } from '../utils/validators';
 import { formatPaymentLabel } from './CustomerPortalPage';
 import { CustomerAuthPanel } from '../components/CustomerAuthPanel';
-import { SendCartModal } from '../components/SendCartModal';
+import { SendCartModal, buildCartSummaryText } from '../components/SendCartModal';
 import type { PaymentMethod, Order } from '../types';
 
 export const CheckoutPage: React.FC = () => {
@@ -32,7 +37,11 @@ export const CheckoutPage: React.FC = () => {
     cartSubtotal,
     cartWeight,
     settings,
+    isEcommerceEnabled,
+    showPrices,
     placeOrder,
+    sendContactMessage,
+    clearCart,
     showToast,
     customerUser,
     isCustomerAuthenticated,
@@ -42,6 +51,35 @@ export const CheckoutPage: React.FC = () => {
   } = useStore();
   const navigate = useNavigate();
   const [sendModalChannel, setSendModalChannel] = useState<'email' | 'whatsapp' | 'ambos' | null>(null);
+
+  // Quote-only mode state (when isEcommerceEnabled && !showPrices)
+  const [quoteName, setQuoteName] = useState(customerUser?.name || '');
+  const [quoteCompany, setQuoteCompany] = useState(customerUser?.companyName || '');
+  const [quoteDocument, setQuoteDocument] = useState(customerUser?.document || '');
+  const [quoteEmail, setQuoteEmail] = useState(customerUser?.email || '');
+  const [quotePhone, setQuotePhone] = useState(
+    customerUser?.phone ? formatBrazilianPhone(customerUser.phone) : ''
+  );
+  const [quoteNotes, setQuoteNotes] = useState('');
+  const [quoteSending, setQuoteSending] = useState(false);
+  const [quoteError, setQuoteError] = useState('');
+  const [quoteSentSummary, setQuoteSentSummary] = useState<{
+    summaryText: string;
+    email: string;
+    phone: string;
+    itemCount: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!customerUser) return;
+    setQuoteName((prev) => prev || customerUser.name || '');
+    setQuoteCompany((prev) => prev || customerUser.companyName || '');
+    setQuoteDocument((prev) => prev || customerUser.document || '');
+    setQuoteEmail((prev) => prev || customerUser.email || '');
+    setQuotePhone((prev) =>
+      prev || (customerUser.phone ? formatBrazilianPhone(customerUser.phone) : '')
+    );
+  }, [customerUser]);
 
   // Order delivery state (Step 2)
   const [cep, setCep] = useState('');
@@ -176,6 +214,395 @@ export const CheckoutPage: React.FC = () => {
       setSubmitting(false);
     }
   };
+
+  const handleSendQuoteCart = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setQuoteError('');
+    if (cart.length === 0) {
+      setQuoteError('Seu carrinho de orçamento está vazio.');
+      return;
+    }
+    if (!quoteName.trim()) {
+      setQuoteError('Informe seu nome para enviarmos o retorno comercial.');
+      return;
+    }
+    if (!isValidEmail(quoteEmail)) {
+      setQuoteError('Informe um e-mail válido.');
+      return;
+    }
+    if (!isValidBrazilianPhone(quotePhone)) {
+      setQuoteError('Informe um telefone/WhatsApp válido com DDD.');
+      return;
+    }
+
+    const summaryText = buildCartSummaryText({
+      items: cart,
+      subtotal: 0,
+      pixTotal: 0,
+      pixDiscountPercent: 0,
+      totalWeightKg: cartWeight,
+      customer: {
+        id: customerUser?.id || 'visitante',
+        customerType: onlyDigits(quoteDocument).length === 14 ? 'pj' : 'pf',
+        name: quoteName.trim(),
+        companyName: quoteCompany.trim() || undefined,
+        document: quoteDocument.trim(),
+        phone: quotePhone.trim(),
+        email: quoteEmail.trim().toLowerCase(),
+        registeredAt: new Date().toISOString(),
+        faturamentoAutorizado: false,
+        condicaoFaturamento: null,
+      },
+      notes: quoteNotes.trim() || undefined,
+      showPrices: false,
+    });
+
+    const companyLabel = [quoteCompany.trim(), quoteDocument.trim() ? `(${quoteDocument.trim()})` : '']
+      .filter(Boolean)
+      .join(' ');
+    const specSummary = `${cart.length} ${cart.length === 1 ? 'item' : 'itens'} | Peso est.: ${cartWeight
+      .toFixed(2)
+      .replace('.', ',')} kg | ${cart.map((i) => `${i.quantity}x ${i.code}`).join(', ').slice(0, 180)}`;
+
+    setQuoteSending(true);
+    try {
+      await sendContactMessage({
+        name: quoteName.trim(),
+        company: companyLabel || undefined,
+        email: quoteEmail.trim().toLowerCase(),
+        phone: quotePhone.trim(),
+        subject: 'Solicitação de Orçamento — Carrinho do Site',
+        customProjectSpec: specSummary,
+        message: summaryText,
+      });
+      setQuoteSentSummary({
+        summaryText,
+        email: quoteEmail.trim().toLowerCase(),
+        phone: quotePhone.trim(),
+        itemCount: cart.length,
+      });
+      clearCart();
+    } catch (err) {
+      setQuoteError(
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível enviar sua solicitação agora. Tente novamente.'
+      );
+    } finally {
+      setQuoteSending(false);
+    }
+  };
+
+  if (!isEcommerceEnabled) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-20 text-center space-y-5">
+        <h1 className="font-heading font-extrabold text-2xl text-slate-900">
+          Modo Catálogo Técnico Ativo
+        </h1>
+        <p className="text-sm text-slate-600 max-w-lg mx-auto">
+          No momento as solicitações de orçamento e especificações técnicas são realizadas
+          diretamente pela página de Contato com nossa engenharia e vendas.
+        </p>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Link
+            to="/contato"
+            className="inline-flex items-center gap-2 bg-[#F7C51E] hover:bg-[#EEB908] text-zinc-900 font-heading font-extrabold text-xs uppercase px-6 py-3.5 rounded-xl"
+          >
+            Falar com Vendas / Engenharia
+          </Link>
+          <Link
+            to="/catalogo"
+            className="inline-flex items-center gap-2 bg-zinc-900 hover:bg-zinc-800 text-white font-heading font-bold text-xs uppercase px-6 py-3.5 rounded-xl"
+          >
+            Voltar ao Catálogo
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (isEcommerceEnabled && !showPrices) {
+    if (quoteSentSummary) {
+      const waDigits = onlyDigits(quoteSentSummary.phone);
+      const waHref = `https://wa.me/${
+        settings.whatsapp || (waDigits.startsWith('55') ? waDigits : `55${waDigits}`)
+      }?text=${encodeURIComponent(quoteSentSummary.summaryText)}`;
+
+      return (
+        <div className="max-w-3xl mx-auto px-4 py-12">
+          <div className="bg-white rounded-3xl border border-emerald-200 shadow-lg p-8 sm:p-10 space-y-6">
+            <div className="text-center space-y-3">
+              <div className="w-16 h-16 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center mx-auto">
+                <CheckCircle2 className="w-9 h-9" />
+              </div>
+              <span className="inline-block text-xs font-heading font-bold uppercase tracking-widest bg-amber-100 text-amber-900 px-3 py-1 rounded-full">
+                Enviado para Vendas ALIEM
+              </span>
+              <h1 className="font-heading font-black text-2xl sm:text-3xl text-slate-900">
+                Orçamento Recebido com Sucesso!
+              </h1>
+              <p className="text-sm text-slate-600 max-w-lg mx-auto">
+                Sua lista com <strong>{quoteSentSummary.itemCount}</strong>{' '}
+                {quoteSentSummary.itemCount === 1 ? 'item' : 'itens'} foi registrada na caixa
+                comercial da <strong>ALIEM</strong> (SINCO). Nossa equipe retornará para{' '}
+                <strong>{quoteSentSummary.email}</strong> com prazos e condições comerciais.
+              </p>
+            </div>
+
+            <pre className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-700 whitespace-pre-wrap max-h-64 overflow-y-auto">
+              {quoteSentSummary.summaryText}
+            </pre>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(quoteSentSummary.summaryText);
+                    showToast('Resumo do orçamento copiado!', 'success');
+                  } catch {
+                    showToast('Não foi possível copiar automaticamente.', 'error');
+                  }
+                }}
+                className="py-3 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-heading font-bold text-slate-800 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Copy className="w-4 h-4" /> Copiar Resumo
+              </button>
+              <a
+                href={waHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-heading font-bold flex items-center justify-center gap-2"
+              >
+                <MessageCircle className="w-4 h-4" /> Abrir no WhatsApp
+              </a>
+              <Link
+                to="/catalogo"
+                className="py-3 px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-[#F7C51E] text-xs font-heading font-bold flex items-center justify-center gap-2"
+              >
+                Explorar Catálogo
+              </Link>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (cart.length === 0) {
+      return (
+        <div className="max-w-3xl mx-auto px-4 py-20 text-center space-y-4">
+          <h1 className="font-heading font-extrabold text-2xl text-slate-900">
+            Seu carrinho de orçamento está vazio
+          </h1>
+          <p className="text-sm text-slate-500">
+            Adicione isoladores, buchas, suportes ou peças técnicas do catálogo e envie sua lista
+            diretamente para o setor de vendas da ALIEM.
+          </p>
+          <Link
+            to="/catalogo"
+            className="inline-flex items-center gap-2 bg-[#F7C51E] text-zinc-900 font-heading font-bold text-xs uppercase px-6 py-3.5 rounded-xl"
+          >
+            Ir para o Catálogo
+          </Link>
+        </div>
+      );
+    }
+
+    return (
+      <div className="aliem-container py-6 sm:py-10 space-y-6">
+        <div className="bg-zinc-900 text-white rounded-3xl p-6 sm:p-8 border-b-4 border-[#F7C51E]">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-heading font-bold uppercase tracking-wider text-[#F7C51E]">
+            <Send className="w-3.5 h-3.5" /> Solicitação Comercial sem Pagamento
+          </span>
+          <h1 className="font-heading font-black text-2xl sm:text-3xl mt-1">
+            Enviar Carrinho para Vendas ALIEM
+          </h1>
+          <p className="text-xs sm:text-sm text-zinc-300 mt-1 max-w-2xl">
+            Sua lista de produtos será encaminhada diretamente ao setor comercial/compras da
+            ALIEM no SINCO. Nenhum valor ou pagamento é exigido nesta etapa.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <form
+            onSubmit={handleSendQuoteCart}
+            className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 space-y-4 shadow-sm"
+          >
+            <h2 className="font-heading font-bold text-base text-slate-900 flex items-center gap-2">
+              <Building2 className="w-5 h-5 text-amber-600" />
+              Seus Dados para Retorno Comercial
+            </h2>
+
+            {quoteError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{quoteError}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Seu Nome *</label>
+                <input
+                  required
+                  type="text"
+                  value={quoteName}
+                  onChange={(e) => setQuoteName(e.target.value)}
+                  placeholder="Ex: João Silva"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#F7C51E]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Empresa / Razão Social
+                </label>
+                <input
+                  type="text"
+                  value={quoteCompany}
+                  onChange={(e) => setQuoteCompany(e.target.value)}
+                  placeholder="Ex: Eletro Painéis Ltda"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#F7C51E]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  CNPJ ou CPF (opcional)
+                </label>
+                <input
+                  type="text"
+                  value={quoteDocument}
+                  onChange={(e) => setQuoteDocument(e.target.value)}
+                  placeholder="00.000.000/0001-00"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#F7C51E]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Telefone / WhatsApp *
+                </label>
+                <input
+                  required
+                  type="tel"
+                  value={quotePhone}
+                  onChange={(e) => setQuotePhone(formatBrazilianPhone(e.target.value))}
+                  placeholder="(31) 99999-9999"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#F7C51E]"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-slate-700 mb-1">E-mail *</label>
+                <input
+                  required
+                  type="email"
+                  value={quoteEmail}
+                  onChange={(e) => setQuoteEmail(e.target.value)}
+                  placeholder="compras@suaempresa.com.br"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#F7C51E]"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Observações / Prazo / Detalhes Técnicos (opcional)
+                </label>
+                <textarea
+                  rows={3}
+                  value={quoteNotes}
+                  onChange={(e) => setQuoteNotes(e.target.value)}
+                  placeholder="Ex: Precisamos de entrega em São Paulo/SP, prazo estimado, furação ou rosca específica..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#F7C51E]"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-3 pt-2">
+              <button
+                type="submit"
+                disabled={quoteSending}
+                className="flex-1 bg-[#F7C51E] hover:bg-[#EEB908] disabled:opacity-60 text-zinc-900 font-heading font-extrabold text-xs uppercase tracking-wider py-4 px-6 rounded-xl shadow-lg flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {quoteSending ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Send className="w-4 h-4" />
+                )}
+                <span>
+                  {quoteSending
+                    ? 'Enviando para Vendas...'
+                    : 'Enviar Solicitação para Vendas ALIEM'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSendModalChannel('ambos')}
+                className="px-4 py-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Mail className="w-4 h-4 text-amber-600" />
+                <span>Cópia no meu E-mail/WhatsApp</span>
+              </button>
+            </div>
+          </form>
+
+          <aside className="lg:col-span-5">
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 sticky top-28 shadow-sm">
+              <h2 className="font-heading font-extrabold text-lg text-slate-900">
+                Itens do Orçamento ({cart.length})
+              </h2>
+              <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
+                {cart.map((item, i) => (
+                  <div key={i} className="flex items-center gap-3 pb-3 border-b border-slate-100">
+                    <img
+                      src={item.imageUrl}
+                      alt={item.name}
+                      className="w-12 h-12 rounded-lg object-contain border border-slate-200 p-1 shrink-0"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-bold text-slate-900 truncate">
+                        {item.quantity}x {item.code}
+                      </p>
+                      <p className="text-[11px] text-slate-500 truncate">{item.name}</p>
+                      {item.selectedVariant && (
+                        <p className="text-[10px] text-amber-700 truncate">
+                          {item.selectedVariant}
+                        </p>
+                      )}
+                      {item.customNote && (
+                        <p className="text-[10px] text-slate-600 truncate">
+                          Obs: {item.customNote}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="pt-2 space-y-1.5 text-xs text-slate-600 border-t border-slate-200">
+                <div className="flex justify-between">
+                  <span>Total de peças:</span>
+                  <strong className="text-slate-900">
+                    {cart.reduce((s, it) => s + it.quantity, 0)} un
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span>Peso técnico estimado:</span>
+                  <strong className="text-slate-900">
+                    {cartWeight.toFixed(2).replace('.', ',')} kg
+                  </strong>
+                </div>
+                <div className="mt-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-semibold">
+                  Valores e condições comerciais serão informados pelo setor de vendas da ALIEM.
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <SendCartModal
+          isOpen={sendModalChannel !== null}
+          onClose={() => setSendModalChannel(null)}
+          defaultChannel={sendModalChannel || 'ambos'}
+        />
+      </div>
+    );
+  }
 
   if (completedOrder) {
     return (

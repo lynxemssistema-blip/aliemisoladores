@@ -172,6 +172,8 @@ export type SiteStyle = 'original' | 'corporate' | 'high_voltage' | 'minimal';
 
 export interface StoreSettings {
   activeStyle?: SiteStyle;
+  ecommerceEnabled?: boolean;
+  showPrices?: boolean;
   companyName: string;
   tradeName: string;
   slogan: string;

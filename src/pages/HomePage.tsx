@@ -18,7 +18,7 @@ import { useStore } from '../context/StoreContext';
 import { ProductCard } from '../components/ProductCard';
 
 export const HomePage: React.FC = () => {
-  const { categories, products, settings, siteStyle, isCartOpen } = useStore();
+  const { categories, products, settings, siteStyle, isCartOpen, isEcommerceEnabled, showPrices } = useStore();
 
   const activeProducts = products.filter((p) => p.active);
   const featuredProducts = activeProducts.filter((p) => p.featured).slice(0, 10);
@@ -48,7 +48,11 @@ export const HomePage: React.FC = () => {
           <div className="lg:col-span-7 space-y-5 sm:space-y-6">
             <div className="inline-flex items-center gap-2 bg-[#F7C51E]/15 border border-[#F7C51E]/40 text-[#F7C51E] px-3 py-1.5 rounded-full text-[10px] sm:text-xs font-heading font-bold uppercase tracking-wider">
               <Factory className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-              <span>Indústria Brasileira • ISO 9001 • Compra Direta</span>
+              <span>
+                {showPrices
+                  ? 'Indústria Brasileira • ISO 9001 • Compra Direta'
+                  : 'Indústria Brasileira • ISO 9001 • Direto de Fábrica'}
+              </span>
             </div>
 
             <h1 className="font-heading font-black text-2xl sm:text-4xl lg:text-5xl 2xl:text-6xl text-white leading-tight">
@@ -64,7 +68,13 @@ export const HomePage: React.FC = () => {
                 to="/catalogo"
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 bg-[#F7C51E] hover:bg-[#EEB908] text-zinc-900 font-heading font-extrabold text-xs sm:text-sm uppercase tracking-wider px-6 sm:px-7 py-3.5 sm:py-4 rounded-xl shadow-lg transition-all"
               >
-                <span>Comprar no Catálogo Oficial</span>
+                <span>
+                  {showPrices
+                    ? 'Comprar no Catálogo Oficial'
+                    : isEcommerceEnabled
+                    ? 'Explorar Catálogo & Orçamento'
+                    : 'Explorar Catálogo Técnico'}
+                </span>
                 <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5" />
               </Link>
               <Link
@@ -205,9 +215,13 @@ export const HomePage: React.FC = () => {
               <Factory className="w-6 h-6" />
             </div>
             <div>
-              <h3 className="font-heading font-bold text-sm text-slate-900">Preço Direto de Fábrica</h3>
+              <h3 className="font-heading font-bold text-sm text-slate-900">
+                {showPrices ? 'Preço Direto de Fábrica' : 'Direto de Fábrica'}
+              </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Compre sem intermediários direto da indústria em Belo Horizonte/MG.
+                {showPrices
+                  ? 'Compre sem intermediários direto da indústria em Belo Horizonte/MG.'
+                  : 'Orçamento e atendimento técnico sem intermediários direto da indústria em Belo Horizonte/MG.'}
               </p>
             </div>
           </div>
