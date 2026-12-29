@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ShoppingCart, FileText, Eye, Zap } from 'lucide-react';
 import type { Product } from '../types';
 import { useStore, formatBRL } from '../context/StoreContext';
+import { isAliemTenant } from '../services/sincoEcommerceApi';
 
 interface ProductCardProps {
   product: Product;
@@ -10,6 +11,8 @@ interface ProductCardProps {
 
 export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const { addToCart, settings, isEcommerceEnabled, showPrices } = useStore();
+  const [imgFailed, setImgFailed] = useState(false);
+  const showVoltage = settings.showVoltageFilter ?? isAliemTenant();
   const pixPrice = product.price * (1 - settings.pixDiscountPercent / 100);
 
   const handleQuickAdd = (e: React.MouseEvent) => {
@@ -26,12 +29,19 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           to={`/produto/${product.id}`}
           className="w-full h-full flex items-center justify-center"
         >
-          <img
-            src={product.imageUrl}
-            alt={product.name}
-            loading="lazy"
-            className="max-h-full max-w-full object-contain group-hover:scale-108 transition-transform duration-300"
-          />
+          {product.imageUrl && !imgFailed ? (
+            <img
+              src={product.imageUrl}
+              alt={product.name}
+              loading="lazy"
+              onError={() => setImgFailed(true)}
+              className="max-h-full max-w-full object-contain group-hover:scale-108 transition-transform duration-300"
+            />
+          ) : (
+            <div className="w-full h-full rounded-xl bg-slate-100 flex items-center justify-center text-slate-400 text-xs font-bold uppercase tracking-wider px-4 text-center">
+              {product.code || 'Sem imagem'}
+            </div>
+          )}
         </Link>
 
         {/* Top Badges */}
@@ -39,9 +49,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           <span className="bg-zinc-900 text-[#F7C51E] text-[11px] font-heading font-extrabold px-2.5 py-0.5 rounded-md shadow-xs">
             {product.code}
           </span>
-          <span className="bg-amber-100 text-amber-900 text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1 w-fit">
-            <Zap className="w-3 h-3" /> {product.voltageClass}
-          </span>
+          {product.voltageClass?.trim() && (
+            <span className="bg-amber-100 text-amber-900 text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1 w-fit">
+              {showVoltage && <Zap className="w-3 h-3" />} {product.voltageClass}
+            </span>
+          )}
         </div>
 
         {product.datasheetUrl && (
@@ -74,12 +86,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
 
           {/* Mini Tech Pills */}
           <div className="flex flex-wrap gap-1.5 mt-3">
-            <span className="text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-medium">
-              {product.dimensions}
-            </span>
+            {product.dimensions?.trim() && (
+              <span className="text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-medium">
+                {product.dimensions}
+              </span>
+            )}
             {product.variants && product.variants.length > 0 && (
               <span className="text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-medium">
-                {product.variants.length} opções rosca/cód
+                {product.variants.length} {isAliemTenant() ? 'opções rosca/cód' : 'opções'}
               </span>
             )}
           </div>

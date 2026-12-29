@@ -389,10 +389,10 @@ export const ContactPage: React.FC = () => {
     <div className="aliem-container py-6 sm:py-10 space-y-8 sm:space-y-10">
       <div className="bg-zinc-900 text-white rounded-2xl p-6 sm:p-8 border-b-4 border-[#F7C51E]">
         <span className="text-xs font-heading font-bold uppercase tracking-widest text-[#F7C51E]">
-          Atendimento Comercial & Engenharia
+          {isAliem ? 'Atendimento Comercial & Engenharia' : 'Atendimento Comercial'}
         </span>
         <h1 className="font-heading font-black text-2xl sm:text-3xl mt-1">
-          Fale com a {brandName} ou Solicite Peças Sob Projeto
+          {isAliem ? `Fale com a ${brandName} ou Solicite Peças Sob Projeto` : `Fale com a ${brandName}`}
         </h1>
         <p className="text-sm text-zinc-300 mt-1">
           Envie sua solicitação com desenhos, fotos, vídeos ou arquivos técnicos (até 5 MB cada) diretamente para nossa equipe.
@@ -404,58 +404,68 @@ export const ContactPage: React.FC = () => {
         <div className="lg:col-span-5 space-y-6">
           <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
             <h2 className="font-heading font-bold text-lg text-slate-900">
-              Canais Diretos da Fábrica
+              {isAliem ? 'Canais Diretos da Fábrica' : 'Canais de Atendimento'}
             </h2>
 
             <div className="space-y-4 text-sm">
-              <div className="flex items-start gap-3">
-                <MapPin className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-bold text-slate-900">Endereço Industrial</p>
-                  <p className="text-slate-600">
-                    {settings.address} – {settings.district}
-                    <br />
-                    {settings.cityState}, CEP {settings.zipCode}
-                  </p>
+              {(settings.address || settings.cityState) && (
+                <div className="flex items-start gap-3">
+                  <MapPin className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold text-slate-900">{isAliem ? 'Endereço Industrial' : 'Endereço'}</p>
+                    <p className="text-slate-600">
+                      {[settings.address, settings.district].filter(Boolean).join(' – ')}
+                      {(settings.address || settings.district) && (settings.cityState || settings.zipCode) && <br />}
+                      {[settings.cityState, settings.zipCode ? `CEP ${settings.zipCode}` : ''].filter(Boolean).join(', ')}
+                    </p>
+                  </div>
                 </div>
-              </div>
+              )}
 
-              <div className="flex items-start gap-3">
-                <Phone className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-bold text-slate-900">Telefones Comerciais</p>
-                  <p className="text-slate-600">
-                    {settings.phone1} / {settings.phone2}
-                  </p>
+              {(settings.phone1 || settings.phone2) && (
+                <div className="flex items-start gap-3">
+                  <Phone className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold text-slate-900">Telefones Comerciais</p>
+                    <p className="text-slate-600">
+                      {[settings.phone1, settings.phone2].filter(Boolean).join(' / ')}
+                    </p>
+                  </div>
                 </div>
-              </div>
+              )}
 
-              <div className="flex items-start gap-3">
-                <Mail className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-bold text-slate-900">E-mail de Vendas</p>
-                  <p className="text-slate-600">{settings.email}</p>
+              {settings.email && (
+                <div className="flex items-start gap-3">
+                  <Mail className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold text-slate-900">E-mail de Vendas</p>
+                    <p className="text-slate-600">{settings.email}</p>
+                  </div>
                 </div>
-              </div>
+              )}
 
-              <div className="flex items-start gap-3">
-                <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-bold text-slate-900">Expediente</p>
-                  <p className="text-slate-600">{settings.workingHours}</p>
+              {settings.workingHours && (
+                <div className="flex items-start gap-3">
+                  <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold text-slate-900">Expediente</p>
+                    <p className="text-slate-600">{settings.workingHours}</p>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </div>
 
           <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 space-y-2">
             <div className="flex items-center gap-2 font-heading font-bold text-sm text-amber-950">
               <Wrench className="w-5 h-5 text-amber-700" />
-              <span>Fabricamos Conforme Seu Desenho</span>
+              <span>{isAliem ? 'Fabricamos Conforme Seu Desenho' : 'Atendimento Personalizado'}</span>
             </div>
             <p className="text-xs text-amber-900 leading-relaxed">
-              Precisa de roscas especiais UNC/Whitworth, insertos em aço inox, buchas com janela
-              customizada ou usinagem técnica em placas PRFV? Descreva sua necessidade ao lado!
+              {isAliem
+                ? 'Precisa de roscas especiais UNC/Whitworth, insertos em aço inox, buchas com janela customizada ou usinagem técnica em placas PRFV? Descreva sua necessidade ao lado!'
+                : settings.institutional?.customCtaSubtitle ||
+                  'Precisa de atendimento sob demanda, cotação em volume ou especificações especiais? Descreva sua necessidade ao lado!'}
             </p>
           </div>
         </div>
@@ -467,12 +477,14 @@ export const ContactPage: React.FC = () => {
             className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 space-y-4 shadow-xs"
           >
             <h2 className="font-heading font-bold text-lg text-slate-900">
-              Enviar Mensagem / Solicitação Técnica
+              {isAliem ? 'Enviar Mensagem / Solicitação Técnica' : 'Enviar Mensagem / Solicitação'}
             </h2>
 
             {sent && (
               <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-semibold">
-                Mensagem enviada com sucesso! Nossa equipe comercial e de engenharia retornará em breve.
+                {isAliem
+                  ? 'Mensagem enviada com sucesso! Nossa equipe comercial e de engenharia retornará em breve.'
+                  : 'Mensagem enviada com sucesso! Nossa equipe retornará em breve.'}
               </div>
             )}
 

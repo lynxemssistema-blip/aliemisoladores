@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { StoreProvider, useStore } from './context/StoreContext';
-import { getRouterBasename, isHubMissingSlug } from './services/sincoEcommerceApi';
+import { getRouterBasename, isAliemTenant, isHubMissingSlug } from './services/sincoEcommerceApi';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { CartDrawer } from './components/CartDrawer';
@@ -26,8 +26,43 @@ const ScrollToTop: React.FC = () => {
 
 const AppShell: React.FC = () => {
   const { pathname } = useLocation();
-  const { isCartOpen } = useStore();
+  const { isCartOpen, isLoadingStore, isSincoConnected, storeNotFound, activeSlug, refreshStore } = useStore();
   const isCatalogo = pathname === '/catalogo';
+
+  if (!isAliemTenant() && isLoadingStore && !isSincoConnected && !storeNotFound) {
+    return (
+      <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col items-center justify-center p-6 gap-4">
+        <div className="w-10 h-10 rounded-full border-4 border-slate-200 border-t-zinc-900 animate-spin" />
+        <p className="text-sm font-semibold text-slate-600">Carregando loja...</p>
+      </div>
+    );
+  }
+
+  if (storeNotFound) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-3xl bg-zinc-900 border border-zinc-800 p-8 text-center space-y-4 shadow-2xl">
+          <div className="inline-flex items-center justify-center px-3 py-1 rounded-full bg-red-500/15 text-red-300 text-xs font-bold uppercase tracking-wider">
+            Loja Indisponível
+          </div>
+          <h1 className="text-2xl font-extrabold tracking-tight">
+            Loja não encontrada
+          </h1>
+          <p className="text-sm text-zinc-400 leading-relaxed">
+            Não encontramos uma loja virtual ativa para o identificador{' '}
+            <strong className="text-white font-mono">{activeSlug || '(vazio)'}</strong>.
+          </p>
+          <button
+            type="button"
+            onClick={() => refreshStore()}
+            className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 text-xs font-extrabold uppercase tracking-wider cursor-pointer transition-colors"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

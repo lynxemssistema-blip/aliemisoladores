@@ -2,19 +2,46 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#18181b" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="ALIEM" />
+    <meta name="apple-mobile-web-app-title" content="Loja Oficial" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="ALIEM - Soluções em Isoladores Elétricos de Baixa e Média Tensão, Buchas de Passagem, Castanhas em Premix, Suportes para Barramento e Ponte Rolante. Compra Direta de Fábrica." />
+    <meta name="description" content="Catálogo e Loja Virtual Oficial." />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <title>ALIEM – Soluções em Isoladores | Loja Oficial & Indústria</title>
+    <title>Loja Oficial</title>
+    <script>
+      (function () {
+        var host = (window.location.hostname || '').toLowerCase().replace(/^www\./, '');
+        var params = new URLSearchParams(window.location.search || '');
+        var lojaParam = (params.get('loja') || '').toLowerCase();
+        var seg = (window.location.pathname || '/').replace(/^\/+/, '').split('/')[0].toLowerCase();
+        var appRoutes = { '': 1, catalogo: 1, produto: 1, checkout: 1, rastrear: 1, cliente: 1, sobre: 1, 'catalogos-pdf': 1, contato: 1, admin: 1 };
+        var isAliemHost = host === 'aliem.lynxems.com.br';
+        var isLocalAliem = (host === 'localhost' || host === '127.0.0.1') && (!lojaParam || lojaParam === 'aliem') && (appRoutes[seg] || seg === 'aliem');
+        if (isAliemHost || isLocalAliem) {
+          document.title = 'ALIEM – Soluções em Isoladores | Loja Oficial & Indústria';
+          var metaTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+          if (metaTitle) metaTitle.setAttribute('content', 'ALIEM');
+          var metaDesc = document.querySelector('meta[name="description"]');
+          if (metaDesc) metaDesc.setAttribute('content', 'ALIEM - Soluções em Isoladores Elétricos de Baixa e Média Tensão, Buchas de Passagem, Castanhas em Premix, Suportes para Barramento e Ponte Rolante. Compra Direta de Fábrica.');
+          var icon = document.createElement('link');
+          icon.rel = 'icon';
+          icon.type = 'image/png';
+          icon.sizes = '64x64';
+          icon.href = '/favicon.png';
+          document.head.appendChild(icon);
+          var appleIcon = document.createElement('link');
+          appleIcon.rel = 'apple-touch-icon';
+          appleIcon.sizes = '180x180';
+          appleIcon.href = '/apple-touch-icon.png';
+          document.head.appendChild(appleIcon);
+        }
+      })();
+    </script>
   </head>
   <body class="bg-slate-50 text-slate-900 antialiased selection:bg-[#F7C51E] selection:text-zinc-900">
     <div id="root"></div>

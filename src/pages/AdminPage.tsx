@@ -34,6 +34,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { useStore, formatBRL } from '../context/StoreContext';
+import { isAliemTenant } from '../services/sincoEcommerceApi';
 import type {
   EmailSecurityMode,
   Order,
@@ -839,7 +840,7 @@ export const AdminPage: React.FC = () => {
                                   </span>
                                   {it.selectedVariant && (
                                     <span className="block text-slate-600">
-                                      Rosca / Variante: {it.selectedVariant}
+                                      Opção / Variante: {it.selectedVariant}
                                     </span>
                                   )}
                                   {it.customNote && (
@@ -897,7 +898,7 @@ export const AdminPage: React.FC = () => {
                             >
                               <option value="pendente">Pendente (Em Avaliação)</option>
                               <option value="aprovado">Aprovado (Liberar Pagamento PIX/Faturamento)</option>
-                              <option value="producao">Em Produção / Usinagem de Rasgo</option>
+                              <option value="producao">Em Separação / Produção</option>
                               <option value="enviado">Enviado na Transportadora</option>
                               <option value="entregue">Entregue e Finalizado</option>
                               <option value="cancelado">Cancelado</option>
@@ -977,7 +978,11 @@ export const AdminPage: React.FC = () => {
                   type="text"
                   value={prodSearch}
                   onChange={(e) => setProdSearch(e.target.value)}
-                  placeholder="Buscar por código (MTS-64150, BTP4040) ou nome..."
+                  placeholder={
+                    isAliemTenant()
+                      ? 'Buscar por código (MTS-64150, BTP4040) ou nome...'
+                      : 'Buscar por código ou nome do produto...'
+                  }
                   className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-[#F7C51E]"
                 />
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
@@ -1004,7 +1009,9 @@ export const AdminPage: React.FC = () => {
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase font-heading">
                     <tr>
                       <th className="px-4 py-3.5">Produto</th>
-                      <th className="px-4 py-3.5">Categoria / Tensão</th>
+                      <th className="px-4 py-3.5">
+                        {settings.showVoltageFilter ?? isAliemTenant() ? 'Categoria / Tensão' : 'Categoria'}
+                      </th>
                       <th className="px-4 py-3.5">Preço Unit.</th>
                       <th className="px-4 py-3.5">Estoque</th>
                       <th className="px-4 py-3.5">Visibilidade</th>
@@ -1105,7 +1112,7 @@ export const AdminPage: React.FC = () => {
                 Solicitações de Peças Sob Medida & Contatos ({messages.length})
               </h2>
               <p className="text-xs text-slate-500">
-                Mensagens enviadas pelo formulário de engenharia do site.
+                Mensagens enviadas pelo formulário de contato do site.
               </p>
             </div>
 
@@ -1985,7 +1992,7 @@ export const AdminPage: React.FC = () => {
                     type="text"
                     value={formCode}
                     onChange={(e) => setFormCode(e.target.value)}
-                    placeholder="Ex: MTS-75150"
+                    placeholder={isAliemTenant() ? 'Ex: MTS-75150' : 'Ex: PROD-001'}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
                   />
                 </div>
@@ -1998,7 +2005,7 @@ export const AdminPage: React.FC = () => {
                     type="text"
                     value={formName}
                     onChange={(e) => setFormName(e.target.value)}
-                    placeholder="Ex: Isolador Pedestal MT 15 kV Especial"
+                    placeholder={isAliemTenant() ? 'Ex: Isolador Pedestal MT 15 kV Especial' : 'Ex: Nome do produto'}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
                   />
                 </div>
@@ -2022,14 +2029,14 @@ export const AdminPage: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Classe de Tensão *
+                    {isAliemTenant() ? 'Classe de Tensão *' : 'Especificação / Classe'}
                   </label>
                   <input
-                    required
+                    required={isAliemTenant()}
                     type="text"
                     value={formVoltage}
                     onChange={(e) => setFormVoltage(e.target.value)}
-                    placeholder="Ex: 15 kV"
+                    placeholder={isAliemTenant() ? 'Ex: 15 kV' : 'Opcional'}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
                   />
                 </div>
@@ -2076,14 +2083,14 @@ export const AdminPage: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Dimensões Principais *
+                    {isAliemTenant() ? 'Dimensões Principais *' : 'Dimensões Principais'}
                   </label>
                   <input
-                    required
+                    required={isAliemTenant()}
                     type="text"
                     value={formDimensions}
                     onChange={(e) => setFormDimensions(e.target.value)}
-                    placeholder="Ø75 × 150 mm"
+                    placeholder={isAliemTenant() ? 'Ø75 × 150 mm' : 'Opcional'}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
                   />
                 </div>

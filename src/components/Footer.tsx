@@ -81,7 +81,7 @@ export const Footer: React.FC = () => {
             <li>
               <Link to="/catalogos-pdf" className="hover:text-[#F7C51E] transition-colors flex items-center gap-1.5">
                 <FileText className="w-3.5 h-3.5 text-[#F7C51E]" />
-                Fichas Técnicas & Catálogos PDF
+                {isAliem ? 'Fichas Técnicas & Catálogos PDF' : 'Catálogos & Documentos'}
               </Link>
             </li>
             <li>
@@ -91,7 +91,7 @@ export const Footer: React.FC = () => {
             </li>
             <li>
               <Link to="/contato" className="hover:text-[#F7C51E] transition-colors">
-                Peças Especiais Sob Desenho / Contato
+                {isAliem ? 'Peças Especiais Sob Desenho / Contato' : 'Contato & Orçamentos'}
               </Link>
             </li>
             {showPrices && (

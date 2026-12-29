@@ -58,6 +58,7 @@ import {
   loginSincoCustomerForChat,
   isJwtExpired,
   isUnauthorizedError,
+  SincoHttpError,
   type SendCartSummaryResult,
   type SincoAdminUser,
 } from '../services/sincoEcommerceApi';
@@ -98,6 +99,7 @@ interface StoreContextType {
   showPrices: boolean;
   isLoadingStore: boolean;
   isSincoConnected: boolean;
+  storeNotFound: boolean;
   isCartOpen: boolean;
   setIsCartOpen: (open: boolean) => void;
   isAdminAuthenticated: boolean;
@@ -323,6 +325,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
   const [isLoadingStore, setIsLoadingStore] = useState<boolean>(true);
   const [isSincoConnected, setIsSincoConnected] = useState<boolean>(false);
+  const [storeNotFound, setStoreNotFound] = useState<boolean>(false);
 
   const [adminToken, setAdminToken] = useState<string>(() => sessionStorage.getItem(STORAGE_KEYS.TOKEN) || '');
   const [adminUser, setAdminUser] = useState<SincoAdminUser | null>(() => {
@@ -391,6 +394,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const refreshStore = useCallback(async () => {
     setIsLoadingStore(true);
+    setStoreNotFound(false);
     try {
       const resolvedSlug = await resolveLojaSlugByHost();
       setActiveSlug(resolvedSlug);
@@ -423,6 +427,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch (err) {
       console.warn('[SINCO E-commerce] Falha ao conectar, usando dados locais de contingência:', err);
       setIsSincoConnected(false);
+      if (!isAliemTenant() && err instanceof SincoHttpError && (err.status === 404 || err.status === 403)) {
+        setStoreNotFound(true);
+      }
       if (isAliemTenant()) {
         setOrders((prev) => (prev.length > 0 ? prev : INITIAL_ORDERS));
       }
@@ -456,29 +463,78 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   useEffect(() => {
     const root = document.documentElement;
-    const isHex = (v?: string) => Boolean(v && /^#[0-9a-f]{3,8}$/i.test(v.trim()));
+    const isHex = (v?: string) => Boolean(v && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v.trim()));
+    const getReadableForeground = (hex: string): '#18181b' | '#ffffff' => {
+      const clean = hex.trim().replace('#', '');
+      const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+      const r = parseInt(full.slice(0, 2), 16);
+      const g = parseInt(full.slice(2, 4), 16);
+      const b = parseInt(full.slice(4, 6), 16);
+      const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      return lum > 0.62 ? '#18181b' : '#ffffff';
+    };
+
     if (isHex(settings.brandAccentColor)) {
-      root.style.setProperty('--brand-accent', settings.brandAccentColor!.trim());
+      const accent = settings.brandAccentColor!.trim();
+      root.setAttribute('data-custom-accent', 'true');
+      root.style.setProperty('--brand-accent', accent);
+      root.style.setProperty('--brand-accent-fg', getReadableForeground(accent));
+      root.style.setProperty('--brand-accent-hover', `color-mix(in srgb, ${accent} 86%, black)`);
+      root.style.setProperty('--brand-accent-soft', `color-mix(in srgb, ${accent} 12%, white)`);
+      root.style.setProperty('--brand-accent-border', `color-mix(in srgb, ${accent} 32%, white)`);
     } else {
+      root.removeAttribute('data-custom-accent');
       root.style.removeProperty('--brand-accent');
+      root.style.removeProperty('--brand-accent-fg');
+      root.style.removeProperty('--brand-accent-hover');
+      root.style.removeProperty('--brand-accent-soft');
+      root.style.removeProperty('--brand-accent-border');
     }
+
     if (isHex(settings.brandPrimaryColor)) {
-      root.style.setProperty('--brand-surface-dark', settings.brandPrimaryColor!.trim());
+      const primary = settings.brandPrimaryColor!.trim();
+      root.setAttribute('data-custom-primary', 'true');
+      root.style.setProperty('--brand-surface-dark', primary);
+      const themeMeta = document.querySelector('meta[name="theme-color"]');
+      if (themeMeta) themeMeta.setAttribute('content', primary);
     } else {
+      root.removeAttribute('data-custom-primary');
       root.style.removeProperty('--brand-surface-dark');
     }
   }, [settings.brandAccentColor, settings.brandPrimaryColor]);
 
   useEffect(() => {
+    const upsertMeta = (attr: 'name' | 'property', key: string, content: string) => {
+      let meta = document.querySelector(`meta[${attr}="${key}"]`) as HTMLMetaElement | null;
+      if (!meta) {
+        meta = document.createElement('meta');
+        meta.setAttribute(attr, key);
+        document.head.appendChild(meta);
+      }
+      meta.setAttribute('content', content);
+    };
+
     const name = settings.tradeName || settings.companyName;
     const nextTitle =
       settings.seoTitle ||
-      (name ? `${name}${settings.slogan ? ` – ${settings.slogan}` : ''}` : 'Catálogo Oficial');
+      (name ? `${name}${settings.slogan ? ` – ${settings.slogan}` : ''}` : 'Loja Oficial');
     document.title = nextTitle;
+    upsertMeta('property', 'og:title', nextTitle);
+    if (name) {
+      upsertMeta('name', 'apple-mobile-web-app-title', name);
+    }
 
-    if (settings.seoDescription) {
-      const meta = document.querySelector('meta[name="description"]');
-      if (meta) meta.setAttribute('content', settings.seoDescription);
+    const nextDesc =
+      settings.seoDescription ||
+      (name ? `${name}${settings.slogan ? ` — ${settings.slogan}` : ''}` : '');
+    if (nextDesc) {
+      upsertMeta('name', 'description', nextDesc);
+      upsertMeta('property', 'og:description', nextDesc);
+    }
+
+    const ogImg = settings.ogImageUrl || settings.logoUrl || '';
+    if (ogImg) {
+      upsertMeta('property', 'og:image', ogImg);
     }
 
     const iconHref = settings.faviconUrl || settings.logoUrl || '';
@@ -490,8 +546,25 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         document.head.appendChild(link);
       }
       link.href = iconHref;
+
+      let appleLink = document.querySelector("link[rel='apple-touch-icon']") as HTMLLinkElement | null;
+      if (!appleLink) {
+        appleLink = document.createElement('link');
+        appleLink.rel = 'apple-touch-icon';
+        document.head.appendChild(appleLink);
+      }
+      appleLink.href = iconHref;
     }
-  }, [settings.seoTitle, settings.seoDescription, settings.tradeName, settings.companyName, settings.slogan, settings.faviconUrl, settings.logoUrl]);
+  }, [
+    settings.seoTitle,
+    settings.seoDescription,
+    settings.ogImageUrl,
+    settings.tradeName,
+    settings.companyName,
+    settings.slogan,
+    settings.faviconUrl,
+    settings.logoUrl,
+  ]);
 
   const brandName = settings.tradeName || settings.companyName || (isAliemTenant() ? 'ALIEM' : 'Catálogo Oficial');
 
@@ -1372,7 +1445,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       attachments: saved.attachments && saved.attachments.length > 0 ? saved.attachments : msg.attachments,
     };
     setMessages((prev) => [enriched, ...prev]);
-    showToast('Solicitação enviada com sucesso para nossa engenharia!', 'success');
+    showToast('Solicitação enviada com sucesso!', 'success');
   };
 
   const markMessageRead = async (id: string) => {
@@ -1459,6 +1532,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         showPrices,
         isLoadingStore,
         isSincoConnected,
+        storeNotFound,
         isCartOpen,
         setIsCartOpen,
         isAdminAuthenticated: Boolean(adminToken),

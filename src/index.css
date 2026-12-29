@@ -212,6 +212,55 @@
 }
 
 /* =========================================================
+   OVERRIDE WHITE-LABEL DINÂMICO (CORES VINDA DO SINCO)
+   ========================================================= */
+[data-custom-accent="true"] .bg-\[\#F7C51E\] {
+  background: var(--brand-accent) !important;
+  color: var(--brand-accent-fg) !important;
+}
+[data-custom-accent="true"] .hover\:bg-\[\#EEB908\]:hover,
+[data-custom-accent="true"] .hover\:bg-\[\#F7C51E\]:hover {
+  background: var(--brand-accent-hover) !important;
+  color: var(--brand-accent-fg) !important;
+}
+[data-custom-accent="true"] .text-\[\#F7C51E\] {
+  color: var(--brand-accent) !important;
+}
+[data-custom-accent="true"] .border-\[\#F7C51E\],
+[data-custom-accent="true"] .hover\:border-\[\#F7C51E\]:hover,
+[data-custom-accent="true"] .focus\:border-\[\#F7C51E\]:focus {
+  border-color: var(--brand-accent) !important;
+}
+[data-custom-accent="true"] .text-amber-600,
+[data-custom-accent="true"] .text-amber-700,
+[data-custom-accent="true"] .text-amber-800 {
+  color: var(--brand-accent) !important;
+}
+[data-custom-accent="true"] .bg-amber-50,
+[data-custom-accent="true"] .bg-amber-50\/60,
+[data-custom-accent="true"] .bg-amber-50\/70,
+[data-custom-accent="true"] .hover\:bg-amber-50:hover {
+  background-color: var(--brand-accent-soft) !important;
+}
+[data-custom-accent="true"] .bg-amber-100 {
+  background-color: var(--brand-accent-soft) !important;
+  color: var(--brand-accent) !important;
+}
+[data-custom-accent="true"] .border-amber-200,
+[data-custom-accent="true"] .border-amber-300 {
+  border-color: var(--brand-accent-border) !important;
+}
+[data-custom-primary="true"] .bg-zinc-900 {
+  background-color: var(--brand-surface-dark) !important;
+}
+[data-custom-primary="true"] .from-\[\#2E2E2E\] {
+  --tw-gradient-from: var(--brand-surface-dark) !important;
+}
+[data-custom-primary="true"] .to-\[\#1C1C1C\] {
+  --tw-gradient-to: color-mix(in srgb, var(--brand-surface-dark) 82%, black) !important;
+}
+
+/* =========================================================
    FULL-BLEED WIDESCREEN LAYOUT & MOBILE RESPONSIVE RULES
    ========================================================= */
 @layer base {

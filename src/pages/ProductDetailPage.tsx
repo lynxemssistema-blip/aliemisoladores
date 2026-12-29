@@ -13,6 +13,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { useStore, formatBRL } from '../context/StoreContext';
+import { isAliemTenant } from '../services/sincoEcommerceApi';
 import { ProductCard } from '../components/ProductCard';
 
 export const ProductDetailPage: React.FC = () => {
@@ -322,14 +323,14 @@ export const ProductDetailPage: React.FC = () => {
             <div className="bg-amber-50/70 rounded-2xl p-5 border border-amber-200 flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
                 <span className="inline-flex items-center gap-1.5 text-xs font-heading font-extrabold uppercase tracking-wider text-amber-800">
-                  Orçamento Direto de Fábrica
+                  {isAliemTenant() ? 'Orçamento Direto de Fábrica' : 'Solicitação de Orçamento'}
                 </span>
                 <p className="text-xs text-slate-700 leading-relaxed">
                   Valores e condições comerciais sob consulta direta com a equipe de vendas {brandName}.
                 </p>
               </div>
               <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-full shrink-0">
-                <Check className="w-3.5 h-3.5" /> Estoque Fábrica: {product.stock > 0 ? `${product.stock} ${product.unit}` : 'Sob encomenda'}
+                <Check className="w-3.5 h-3.5" /> {isAliemTenant() ? 'Estoque Fábrica:' : 'Disponibilidade:'} {product.stock > 0 ? `${product.stock} ${product.unit}` : 'Sob encomenda'}
               </span>
             </div>
           )}
@@ -338,7 +339,9 @@ export const ProductDetailPage: React.FC = () => {
           {product.variants && product.variants.length > 0 && (
             <div className="space-y-2">
               <label className="block text-xs font-heading font-bold uppercase text-slate-700">
-                Selecione o Código / Rosca dos Insertos:
+                {isAliemTenant()
+                  ? 'Selecione o Código / Rosca dos Insertos:'
+                  : 'Selecione a Opção / Variante:'}
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {product.variants.map((v) => {
@@ -455,7 +458,11 @@ export const ProductDetailPage: React.FC = () => {
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[#F7C51E] hover:bg-[#EEB908] text-zinc-900 font-heading font-extrabold text-xs uppercase tracking-wider py-4 px-7 rounded-xl shadow-md transition-all"
               >
                 <Wrench className="w-4 h-4" />
-                <span>Solicitar Orçamento com a Engenharia {brandName}</span>
+                <span>
+                  {isAliemTenant()
+                    ? `Solicitar Orçamento com a Engenharia ${brandName}`
+                    : `Solicitar Orçamento com a ${brandName}`}
+                </span>
               </Link>
             </div>
           )}

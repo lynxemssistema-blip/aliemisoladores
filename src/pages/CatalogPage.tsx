@@ -338,8 +338,8 @@ export const CatalogPage: React.FC = () => {
                 Nenhum produto encontrado com esses filtros
               </h3>
               <p className="text-sm text-slate-500 max-w-md mx-auto">
-                Tente buscar por outro código ou solicite a fabricação sob medida diretamente
-                com nossa engenharia.
+                Tente buscar por outro código ou solicite atendimento diretamente{' '}
+                {isAliemTenant() ? 'com nossa engenharia' : 'com nossa equipe comercial'}.
               </p>
               <button
                 type="button"

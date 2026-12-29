@@ -19,6 +19,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { useStore, formatBRL } from '../context/StoreContext';
+import { isAliemTenant } from '../services/sincoEcommerceApi';
 import {
   validateCpfOrCnpj,
   isValidBrazilianPhone,
@@ -303,14 +304,14 @@ export const CheckoutPage: React.FC = () => {
         </h1>
         <p className="text-sm text-slate-600 max-w-lg mx-auto">
           No momento as solicitações de orçamento e especificações técnicas são realizadas
-          diretamente pela página de Contato com nossa engenharia e vendas.
+          diretamente pela página de Contato {isAliemTenant() ? 'com nossa engenharia e vendas' : 'com nossa equipe comercial'}.
         </p>
         <div className="flex flex-wrap justify-center gap-3">
           <Link
             to="/contato"
             className="inline-flex items-center gap-2 bg-[#F7C51E] hover:bg-[#EEB908] text-zinc-900 font-heading font-extrabold text-xs uppercase px-6 py-3.5 rounded-xl"
           >
-            Falar com Vendas / Engenharia
+            {isAliemTenant() ? 'Falar com Vendas / Engenharia' : 'Falar com Vendas'}
           </Link>
           <Link
             to="/catalogo"
@@ -509,7 +510,11 @@ export const CheckoutPage: React.FC = () => {
                   rows={3}
                   value={quoteNotes}
                   onChange={(e) => setQuoteNotes(e.target.value)}
-                  placeholder="Ex: Precisamos de entrega em São Paulo/SP, prazo estimado, furação ou rosca específica..."
+                  placeholder={
+                    isAliemTenant()
+                      ? 'Ex: Precisamos de entrega em São Paulo/SP, prazo estimado, furação ou rosca específica...'
+                      : 'Ex: Cidade de entrega, prazo desejado ou observações do pedido...'
+                  }
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#F7C51E]"
                 />
               </div>
@@ -702,8 +707,8 @@ export const CheckoutPage: React.FC = () => {
           Seu carrinho de compras está vazio
         </h1>
         <p className="text-sm text-slate-500">
-          Qualquer visitante pode montar o carrinho livremente. Adicione isoladores ou acessórios
-          técnicos para solicitar um pedido.
+          Qualquer visitante pode montar o carrinho livremente. Adicione produtos do catálogo para
+          solicitar um pedido.
         </p>
         <Link
           to="/catalogo"
@@ -1122,7 +1127,7 @@ export const CheckoutPage: React.FC = () => {
                   />
                   <div>
                     <span className="text-xs font-bold text-slate-900 block">
-                      Expresso Urgente / Manutenção Parada de Planta
+                      {isAliemTenant() ? 'Expresso Urgente / Manutenção Parada de Planta' : 'Frete Expresso / Urgente'}
                     </span>
                     <span className="text-[11px] text-slate-500">Prazo estimado: 1 a 3 dias úteis</span>
                   </div>
