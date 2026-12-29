@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Phone, Mail, MapPin, ShieldCheck, FileText, LogIn, ArrowUpRight } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
@@ -7,7 +7,18 @@ import { isAliemTenant } from '../services/sincoEcommerceApi';
 export const Footer: React.FC = () => {
   const { categories, settings, brandName, showPrices } = useStore();
   const isAliem = isAliemTenant();
-  const logoSrc = settings.logoUrl || (isAliem ? '/logo-aliem.png' : '');
+  const [logoFailed, setLogoFailed] = useState(false);
+
+  useEffect(() => {
+    setLogoFailed(false);
+  }, [settings.logoUrl]);
+
+  const logoSrc =
+    !logoFailed && settings.logoUrl
+      ? settings.logoUrl
+      : isAliem
+        ? '/logo-aliem.png'
+        : '';
   const certBadge =
     settings.certificationBadge !== undefined
       ? settings.certificationBadge
@@ -30,6 +41,9 @@ export const Footer: React.FC = () => {
               <img
                 src={logoSrc}
                 alt={brandName}
+                onError={() => {
+                  if (settings.logoUrl && !logoFailed) setLogoFailed(true);
+                }}
                 className="h-10 w-auto object-contain"
               />
             </div>

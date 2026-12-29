@@ -9,6 +9,7 @@ import type {
   Product,
   StoreCommunicationConfig,
   StoreEmailConfig,
+  StoreInstitutionalConfig,
   StoreSettings,
 } from '../types';
 
@@ -192,30 +193,104 @@ async function requestJson<T>(url: string, options: RequestInit = {}): Promise<T
   return body as T;
 }
 
+export function sanitizePublicMediaUrl(url?: string | null): string | null {
+  const trimmed = String(url || '').trim();
+  if (!trimmed) return null;
+  if (trimmed.includes('/api/integracao/')) return null;
+  const resolved = resolveSincoMediaUrl(trimmed);
+  return resolved || null;
+}
+
+function normalizeInstitutionalConfig(
+  raw?: Record<string, unknown> | null
+): StoreInstitutionalConfig | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const asStr = (val: unknown): string | undefined =>
+    typeof val === 'string' && val.trim() ? val.trim() : undefined;
+  const normalized: StoreInstitutionalConfig = {
+    badgeText: asStr(raw.badgeText ?? raw.heroBadge),
+    searchPlaceholder: asStr(raw.searchPlaceholder),
+    heroMetrics: Array.isArray(raw.heroMetrics)
+      ? (raw.heroMetrics as StoreInstitutionalConfig['heroMetrics'])
+      : undefined,
+    trustCards: Array.isArray(raw.trustCards)
+      ? (raw.trustCards as StoreInstitutionalConfig['trustCards'])
+      : undefined,
+    aboutEyebrow: asStr(raw.aboutEyebrow ?? raw.aboutTitle),
+    aboutSummary: asStr(raw.aboutSummary ?? raw.aboutText),
+    aboutHighlights: Array.isArray(raw.aboutHighlights)
+      ? (raw.aboutHighlights as string[])
+      : undefined,
+    aboutPillars: Array.isArray(raw.aboutPillars)
+      ? (raw.aboutPillars as StoreInstitutionalConfig['aboutPillars'])
+      : undefined,
+    segmentsTitle: asStr(raw.segmentsTitle),
+    segmentsDescription: asStr(raw.segmentsDescription),
+    segmentsList: Array.isArray(raw.segmentsList)
+      ? (raw.segmentsList as string[])
+      : Array.isArray(raw.segments)
+        ? (raw.segments as string[])
+        : undefined,
+    customCtaEyebrow: asStr(raw.customCtaEyebrow),
+    customCtaTitle: asStr(raw.customCtaTitle ?? raw.ctaTitle),
+    customCtaSubtitle: asStr(raw.customCtaSubtitle ?? raw.ctaSubtitle),
+    contactSubjects: Array.isArray(raw.contactSubjects)
+      ? (raw.contactSubjects as string[])
+      : Array.isArray(raw.subjectOptions)
+        ? (raw.subjectOptions as string[])
+        : undefined,
+    contactSpecPlaceholder: asStr(raw.contactSpecPlaceholder),
+  };
+  return normalized;
+}
+
 export async function fetchPublicConfig(): Promise<StoreSettings> {
   const out = await requestJson<{ ok: boolean; data: StoreSettings }>(`${getPublicBase()}/config`);
-  const cfg = out.data;
-  const heroBanners = cfg.heroBanners
-    ? Object.fromEntries(
-        Object.entries(cfg.heroBanners).map(([k, v]) => [k, resolveSincoMediaUrl(v)])
-      )
-    : undefined;
-  const rawEmail = String(cfg.email || '').trim();
+  const rawCfg = out.data as StoreSettings & {
+    institucional?: Record<string, unknown>;
+    heroImageUrl?: string;
+  };
+  const rawInst = (rawCfg.institutional || rawCfg.institucional) as
+    | Record<string, unknown>
+    | undefined;
+  const sanitizedHeroEntries = rawCfg.heroBanners
+    ? Object.entries(rawCfg.heroBanners)
+        .map(([k, v]) => [k, sanitizePublicMediaUrl(v)] as const)
+        .filter((entry): entry is readonly [string, string] => Boolean(entry[1]))
+    : [];
+  const heroBannerMap: Record<string, string> = Object.fromEntries(sanitizedHeroEntries);
+  const fallbackHero = sanitizePublicMediaUrl(
+    rawCfg.heroImageUrl || (typeof rawInst?.heroImageUrl === 'string' ? rawInst.heroImageUrl : null)
+  );
+  if (fallbackHero) {
+    for (const styleKey of ['original', 'corporate', 'high_voltage', 'minimal']) {
+      if (!heroBannerMap[styleKey]) heroBannerMap[styleKey] = fallbackHero;
+    }
+  }
+  const heroBanners =
+    Object.keys(heroBannerMap).length > 0
+      ? (heroBannerMap as StoreSettings['heroBanners'])
+      : undefined;
+  const rawEmail = String(rawCfg.email || '').trim();
   const normalizedEmail =
     isAliemTenant() && (!rawEmail || rawEmail.toLowerCase() === 'industriaaliem@gmail.com')
       ? 'vendas@aliem.com.br'
       : rawEmail;
+  const rawAboutUrl =
+    rawCfg.aboutImageUrl ||
+    (typeof rawInst?.aboutImageUrl === 'string' ? rawInst.aboutImageUrl : null);
   return {
-    ...cfg,
-    slugLoja: cfg.slugLoja || getActiveLojaSlug(),
-    ecommerceEnabled: cfg.ecommerceEnabled !== undefined ? Boolean(cfg.ecommerceEnabled) : true,
-    showPrices: cfg.showPrices !== undefined ? Boolean(cfg.showPrices) : false,
+    ...rawCfg,
+    slugLoja: rawCfg.slugLoja || getActiveLojaSlug(),
+    ecommerceEnabled: rawCfg.ecommerceEnabled !== undefined ? Boolean(rawCfg.ecommerceEnabled) : true,
+    showPrices: rawCfg.showPrices !== undefined ? Boolean(rawCfg.showPrices) : false,
     email: normalizedEmail,
-    logoUrl: cfg.logoUrl ? resolveSincoMediaUrl(cfg.logoUrl) : null,
-    faviconUrl: cfg.faviconUrl ? resolveSincoMediaUrl(cfg.faviconUrl) : null,
-    ogImageUrl: cfg.ogImageUrl ? resolveSincoMediaUrl(cfg.ogImageUrl) : null,
-    aboutImageUrl: resolveSincoMediaUrl(cfg.aboutImageUrl),
+    logoUrl: sanitizePublicMediaUrl(rawCfg.logoUrl),
+    faviconUrl: sanitizePublicMediaUrl(rawCfg.faviconUrl),
+    ogImageUrl: sanitizePublicMediaUrl(rawCfg.ogImageUrl),
+    aboutImageUrl: sanitizePublicMediaUrl(rawAboutUrl) || undefined,
     heroBanners,
+    institutional: normalizeInstitutionalConfig(rawInst),
   };
 }
 

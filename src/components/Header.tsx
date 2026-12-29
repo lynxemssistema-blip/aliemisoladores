@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   ShoppingCart,
@@ -45,6 +45,30 @@ export const Header: React.FC = () => {
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [catDropdownOpen, setCatDropdownOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [logoFailed, setLogoFailed] = useState(false);
+  const [drawerLogoFailed, setDrawerLogoFailed] = useState(false);
+
+  useEffect(() => {
+    setLogoFailed(false);
+  }, [settings.logoUrl]);
+
+  useEffect(() => {
+    setDrawerLogoFailed(false);
+  }, [settings.faviconUrl, settings.logoUrl]);
+
+  const effectiveHeaderLogo =
+    !logoFailed && settings.logoUrl
+      ? settings.logoUrl
+      : isAliemTenant()
+        ? '/logo-aliem.png'
+        : '';
+  const drawerCandidate = settings.faviconUrl || settings.logoUrl || '';
+  const effectiveDrawerLogo =
+    !drawerLogoFailed && drawerCandidate
+      ? drawerCandidate
+      : isAliemTenant()
+        ? '/icon-192.png'
+        : '';
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -202,10 +226,13 @@ export const Header: React.FC = () => {
                 onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
                 className="flex items-center gap-2.5 sm:gap-3 min-w-0 group"
               >
-                {settings.logoUrl || isAliemTenant() ? (
+                {effectiveHeaderLogo ? (
                   <img
-                    src={settings.logoUrl || '/logo-aliem.png'}
+                    src={effectiveHeaderLogo}
                     alt={brandName}
+                    onError={() => {
+                      if (settings.logoUrl && !logoFailed) setLogoFailed(true);
+                    }}
                     className="h-9 sm:h-12 lg:h-14 w-auto object-contain rounded bg-white p-0.5 shrink-0"
                   />
                 ) : (
@@ -497,10 +524,13 @@ export const Header: React.FC = () => {
             {/* Drawer Header */}
             <div className="p-4 bg-zinc-900 text-white flex items-center justify-between border-b-2 border-[#F7C51E]">
               <div className="flex items-center gap-2.5">
-                {settings.faviconUrl || settings.logoUrl || isAliemTenant() ? (
+                {effectiveDrawerLogo ? (
                   <img
-                    src={settings.faviconUrl || settings.logoUrl || '/icon-192.png'}
+                    src={effectiveDrawerLogo}
                     alt={brandName}
+                    onError={() => {
+                      if (drawerCandidate && !drawerLogoFailed) setDrawerLogoFailed(true);
+                    }}
                     className="w-8 h-8 rounded bg-white p-0.5 object-contain"
                   />
                 ) : (
