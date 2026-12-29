@@ -28,6 +28,7 @@ export const CartDrawer: React.FC = () => {
     cartSubtotal,
     cartWeight,
     settings,
+    brandName,
     isEcommerceEnabled,
     showPrices,
     isCustomerAuthenticated,
@@ -114,8 +115,8 @@ export const CartDrawer: React.FC = () => {
                     Seu carrinho está vazio
                   </h3>
                   <p className="text-sm text-slate-500 mt-1">
-                    Adicione isoladores de baixa/média tensão, buchas, suportes ou placas
-                    PRFV para compra direta de fábrica.
+                    Adicione produtos do catálogo para montar sua lista de{' '}
+                    {showPrices ? 'compra direta de fábrica.' : 'orçamento direto com nossa equipe.'}
                   </p>
                 </div>
                 <button
@@ -242,7 +243,7 @@ export const CartDrawer: React.FC = () => {
                   </>
                 ) : (
                   <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-[11px] text-amber-900 font-semibold">
-                    Valores e condições comerciais sob consulta com o setor de vendas ALIEM.
+                    Valores e condições comerciais sob consulta com o setor de vendas {brandName}.
                   </div>
                 )}
               </div>
@@ -259,7 +260,7 @@ export const CartDrawer: React.FC = () => {
                       className="w-full py-3.5 px-4 bg-[#F7C51E] hover:bg-[#EEB908] text-zinc-900 font-heading font-extrabold text-xs uppercase tracking-wider rounded-xl shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer"
                     >
                       <Send className="w-4 h-4" />
-                      <span>Enviar Carrinho para Vendas ALIEM</span>
+                      <span>Enviar Carrinho para Vendas {brandName}</span>
                     </button>
                     <button
                       type="button"

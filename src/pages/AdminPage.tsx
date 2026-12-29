@@ -46,6 +46,8 @@ import { formatPaymentLabel } from './CustomerPortalPage';
 
 export const AdminPage: React.FC = () => {
   const {
+    brandName,
+    activeSlug,
     isAdminAuthenticated,
     adminUser,
     isSincoConnected,
@@ -278,7 +280,7 @@ export const AdminPage: React.FC = () => {
               <Lock className="w-7 h-7" />
             </div>
             <h1 className="font-heading font-black text-xl text-white">
-              Painel Administrativo ALIEM
+              Painel Administrativo {brandName}
             </h1>
             <p className="text-xs text-zinc-400 mt-1">
               Gestão de Pedidos, Produtos, Estoque e Configurações da Loja
@@ -295,7 +297,7 @@ export const AdminPage: React.FC = () => {
             <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1">
               <span className="font-bold block">Autenticação Centralizada no SINCO</span>
               <span>
-                Entre com seu login e senha de administrador da empresa <strong>Aliem Industria</strong> no SINCO.
+                Entre com seu login e senha de administrador da empresa <strong>{brandName}</strong> no SINCO.
               </span>
               <span className="block text-[11px] text-emerald-700">
                 Status da ponte: <strong>{isSincoConnected ? 'Conectado ao SINCO' : 'Verifique se o SINCO está rodando'}</strong>
@@ -345,22 +347,22 @@ export const AdminPage: React.FC = () => {
   // Open Modal for New or Edit Product
   const openNewProductModal = () => {
     setEditingProduct(null);
-    setFormCode('MTS-NOVO');
+    setFormCode('PROD-001');
     setFormName('');
-    setFormCategoryId(categories[0].id);
-    setFormVoltage('15 kV');
-    setFormMaterial('Resina Epóxi + Insertos em Latão');
-    setFormPrice('129.90');
+    setFormCategoryId(categories[0]?.id || 'geral');
+    setFormVoltage('');
+    setFormMaterial('');
+    setFormPrice('0.00');
     setFormOldPrice('');
     setFormStock('50');
     setFormUnit('un');
     setFormWeight('1.00');
-    setFormDimensions('Ø75 × 150 mm');
+    setFormDimensions('');
     setFormImageUrl('');
     setFormDatasheetUrl('');
     setFormShortDesc('');
     setFormFullDesc('');
-    setFormApplication('Painéis e cubículos de média tensão');
+    setFormApplication('');
     setFormFeatured(true);
     setIsProductModalOpen(true);
   };
@@ -418,7 +420,7 @@ export const AdminPage: React.FC = () => {
         `${formName.trim()} (${formDimensions.trim()}) para classe ${formVoltage.trim()}.`,
       fullDescription:
         formFullDesc.trim() ||
-        `${formName.trim()} fabricado pela ALIEM em ${formMaterial.trim()}, dimensões ${formDimensions.trim()}, classe de tensão ${formVoltage.trim()}.`,
+        `${formName.trim()} comercializado pela ${brandName}${formMaterial.trim() ? ` em ${formMaterial.trim()}` : ''}${formDimensions.trim() ? `, dimensões ${formDimensions.trim()}` : ''}${formVoltage.trim() ? `, classe ${formVoltage.trim()}` : ''}.`,
       application: formApplication.trim() || 'Uso industrial em sistemas elétricos.',
       featured: formFeatured,
       active: editingProduct ? editingProduct.active : true,
@@ -475,7 +477,7 @@ export const AdminPage: React.FC = () => {
             </div>
             <div>
               <h1 className="font-heading font-extrabold text-lg sm:text-xl">
-                Central Administrativa ALIEM
+                Central Administrativa {brandName}
               </h1>
               <p className="text-xs text-zinc-400">
                 Logado via SINCO como <strong>{adminUser?.nome || adminUser?.login || 'Administrador'}</strong> • Sincronizado com a loja em tempo real
@@ -776,7 +778,7 @@ export const AdminPage: React.FC = () => {
                       <div className="flex items-center gap-3">
                         <div className="text-right">
                           <span className="block text-[11px] text-slate-400 uppercase">
-                            Total ({formatPaymentLabel(ord.paymentMethod)})
+                            Total ({formatPaymentLabel(ord.paymentMethod, brandName)})
                           </span>
                           <span className="font-heading font-black text-lg text-emerald-700">
                             {formatBRL(ord.total)}
@@ -893,7 +895,7 @@ export const AdminPage: React.FC = () => {
                               }
                               className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-900"
                             >
-                              <option value="pendente">Pendente (Em Avaliação pela ALIEM)</option>
+                              <option value="pendente">Pendente (Em Avaliação)</option>
                               <option value="aprovado">Aprovado (Liberar Pagamento PIX/Faturamento)</option>
                               <option value="producao">Em Produção / Usinagem de Rasgo</option>
                               <option value="enviado">Enviado na Transportadora</option>
@@ -1206,7 +1208,7 @@ export const AdminPage: React.FC = () => {
                     Modo do Site &amp; Exibição de Valores
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Controle se o site exibe preços e pagamento ou funciona como catálogo com carrinho de orçamento enviado direto para vendas ALIEM.
+                    Controle se o site exibe preços e pagamento ou funciona como catálogo com carrinho de orçamento enviado direto para vendas {brandName}.
                   </p>
                 </div>
                 <span
@@ -1243,7 +1245,7 @@ export const AdminPage: React.FC = () => {
                       Ativar Carrinho / E-commerce no site
                     </span>
                     <span className="block text-xs text-slate-500 mt-0.5">
-                      Permite ao visitante ou cliente montar o carrinho de orçamento/compra no catálogo e pelo Consultor Aliem. O chat de IA permanece ativo mesmo se desmarcado.
+                      Permite ao visitante ou cliente montar o carrinho de orçamento/compra no catálogo e pelo assistente de IA. O chat de IA permanece ativo mesmo se desmarcado.
                     </span>
                   </div>
                 </label>
@@ -1267,7 +1269,7 @@ export const AdminPage: React.FC = () => {
                       Exibir Valores (R$) e Finalização de Pagamento
                     </span>
                     <span className="block text-xs text-slate-500 mt-0.5">
-                      Quando <strong>desmarcado (padrão)</strong>, o cliente monta o carrinho normalmente sem ver preços nem pagamento e envia a lista para o setor de vendas ALIEM (caixa de mensagens do SINCO).
+                      Quando <strong>desmarcado (padrão)</strong>, o cliente monta o carrinho normalmente sem ver preços nem pagamento e envia a lista para o setor de vendas {brandName} (caixa de mensagens do SINCO).
                     </span>
                   </div>
                 </label>
@@ -1469,7 +1471,7 @@ export const AdminPage: React.FC = () => {
                     autoComplete="off"
                     value={evoInstance}
                     onChange={(e) => setEvoInstance(e.target.value)}
-                    placeholder="Ex: aliem-ecommerce"
+                    placeholder={`Ex: ${activeSlug || 'minha-loja'}-ecommerce`}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#F7C51E]"
                   />
                 </div>
@@ -1620,7 +1622,7 @@ export const AdminPage: React.FC = () => {
                       type="text"
                       value={mailFromName}
                       onChange={(e) => setMailFromName(e.target.value)}
-                      placeholder="ALIEM Isoladores Elétricos"
+                      placeholder={settings.companyName || brandName}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#F7C51E]"
                     />
                   </div>
@@ -1633,7 +1635,7 @@ export const AdminPage: React.FC = () => {
                       autoComplete="off"
                       value={mailFromEmail}
                       onChange={(e) => setMailFromEmail(e.target.value)}
-                      placeholder="loja@aliem.com.br"
+                      placeholder={settings.email || 'contato@suaempresa.com.br'}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#F7C51E]"
                     />
                   </div>
@@ -1646,7 +1648,7 @@ export const AdminPage: React.FC = () => {
                       autoComplete="off"
                       value={mailReplyTo}
                       onChange={(e) => setMailReplyTo(e.target.value)}
-                      placeholder="comercial@aliem.com.br"
+                      placeholder={settings.email || 'comercial@suaempresa.com.br'}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#F7C51E]"
                     />
                   </div>
@@ -1718,7 +1720,7 @@ export const AdminPage: React.FC = () => {
                       autoComplete="off"
                       value={smtpUser}
                       onChange={(e) => setSmtpUser(e.target.value)}
-                      placeholder="loja@aliem.com.br"
+                      placeholder="contato@suaempresa.com.br"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#F7C51E]"
                     />
                   </div>
@@ -1851,7 +1853,7 @@ export const AdminPage: React.FC = () => {
                           autoComplete="off"
                           value={popUser}
                           onChange={(e) => setPopUser(e.target.value)}
-                          placeholder="loja@aliem.com.br"
+                          placeholder="contato@suaempresa.com.br"
                           className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:border-[#F7C51E]"
                         />
                       </div>

@@ -15,7 +15,7 @@ export const STYLE_OPTIONS: StyleOptionMeta[] = [
   {
     id: 'original',
     name: '1. Original',
-    subtitle: 'Identidade Clássica ALIEM',
+    subtitle: 'Identidade Clássica Industrial',
     description: 'Amarelo Industrial (#F7C51E) + Grafite Escuro (#2E2E2E) fiel à marca atual.',
     colors: ['#F7C51E', '#2E2E2E', '#FFFFFF'],
   },

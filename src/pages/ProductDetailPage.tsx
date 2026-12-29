@@ -17,7 +17,7 @@ import { ProductCard } from '../components/ProductCard';
 
 export const ProductDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const { products, addToCart, settings, isEcommerceEnabled, showPrices } = useStore();
+  const { products, addToCart, settings, brandName, isEcommerceEnabled, showPrices } = useStore();
   const navigate = useNavigate();
 
   const product = products.find(
@@ -252,7 +252,7 @@ export const ProductDetailPage: React.FC = () => {
         <div className="lg:col-span-7 space-y-6">
           <div>
             <span className="text-xs font-heading font-bold uppercase tracking-wider text-amber-600">
-              {product.categoryName} • Fabricação Própria ALIEM
+              {product.categoryName} • {brandName}
             </span>
             <h1 className="font-heading font-extrabold text-2xl sm:text-3xl text-slate-900 mt-1">
               {product.name}
@@ -293,7 +293,7 @@ export const ProductDetailPage: React.FC = () => {
 
               <p className="text-xs text-emerald-700 font-semibold">
                 ou <strong>{formatBRL(pixPrice * (1 - bulkDiscountRate))}</strong> à vista no PIX (
-                {settings.pixDiscountPercent}% de desconto adicional) • Faturamento sob autorização no cadastro ALIEM
+                {settings.pixDiscountPercent}% de desconto adicional) • Faturamento sob autorização no cadastro {brandName}
               </p>
 
               {/* Tiered Pricing Hint */}
@@ -325,7 +325,7 @@ export const ProductDetailPage: React.FC = () => {
                   Orçamento Direto de Fábrica
                 </span>
                 <p className="text-xs text-slate-700 leading-relaxed">
-                  Valores e condições comerciais sob consulta direta com a equipe de vendas ALIEM.
+                  Valores e condições comerciais sob consulta direta com a equipe de vendas {brandName}.
                 </p>
               </div>
               <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-full shrink-0">
@@ -445,7 +445,7 @@ export const ProductDetailPage: React.FC = () => {
                 disabled={showPrices && product.stock <= 0}
                 className="bg-zinc-900 hover:bg-zinc-800 text-white font-heading font-bold text-xs uppercase tracking-wider py-4 px-6 rounded-xl transition-all cursor-pointer"
               >
-                {showPrices ? 'Comprar Agora' : 'Enviar para Vendas ALIEM'}
+                {showPrices ? 'Comprar Agora' : `Enviar para Vendas ${brandName}`}
               </button>
             </div>
           ) : (
@@ -455,7 +455,7 @@ export const ProductDetailPage: React.FC = () => {
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[#F7C51E] hover:bg-[#EEB908] text-zinc-900 font-heading font-extrabold text-xs uppercase tracking-wider py-4 px-7 rounded-xl shadow-md transition-all"
               >
                 <Wrench className="w-4 h-4" />
-                <span>Solicitar Orçamento com a Engenharia ALIEM</span>
+                <span>Solicitar Orçamento com a Engenharia {brandName}</span>
               </Link>
             </div>
           )}
@@ -464,11 +464,19 @@ export const ProductDetailPage: React.FC = () => {
           <div className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-100 text-xs text-slate-600">
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>Garantia de Fábrica ISO 9001 + NF-e</span>
+              <span>
+                {settings.certificationBadge
+                  ? `Garantia de Fábrica ${settings.certificationBadge} + NF-e`
+                  : `Garantia de Fábrica ${brandName} + NF-e`}
+              </span>
             </div>
             <div className="flex items-center gap-2">
               <Truck className="w-4 h-4 text-amber-600 shrink-0" />
-              <span>Despacho Rápido BH/MG para todo o Brasil</span>
+              <span>
+                {settings.cityState
+                  ? `Despacho ${settings.cityState} para todo o Brasil`
+                  : 'Despacho para todo o Brasil'}
+              </span>
             </div>
           </div>
         </div>

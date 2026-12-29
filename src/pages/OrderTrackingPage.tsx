@@ -19,12 +19,12 @@ export const STATUS_CONFIG: Record<
   { label: string; badgeClass: string; icon: React.ElementType }
 > = {
   pendente: {
-    label: 'Em Avaliação pela ALIEM',
+    label: 'Em Avaliação',
     badgeClass: 'bg-amber-100 text-amber-800 border-amber-300',
     icon: Clock,
   },
   aprovado: {
-    label: 'Aprovado pela ALIEM',
+    label: 'Aprovado',
     badgeClass: 'bg-sky-100 text-sky-800 border-sky-300',
     icon: CheckCircle2,
   },
@@ -51,7 +51,7 @@ export const STATUS_CONFIG: Record<
 };
 
 export const OrderTrackingPage: React.FC = () => {
-  const { orders, showPrices } = useStore();
+  const { orders, showPrices, brandName } = useStore();
   const [searchParams] = useSearchParams();
   const [filterText, setFilterText] = useState(searchParams.get('pedido') || '');
   const [docOrEmail, setDocOrEmail] = useState('');
@@ -98,7 +98,7 @@ export const OrderTrackingPage: React.FC = () => {
         </div>
         <p className="text-sm text-zinc-300">
           Consulte o andamento de fabricação, faturamento e transporte dos seus pedidos realizados
-          na loja oficial ALIEM.
+          na loja oficial {brandName}.
         </p>
 
         <form onSubmit={handleTrackSearch} className="grid grid-cols-1 sm:grid-cols-12 gap-2 max-w-2xl">

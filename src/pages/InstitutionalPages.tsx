@@ -21,6 +21,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { isAliemTenant } from '../services/sincoEcommerceApi';
 import { TECHNICAL_CATALOGS } from '../data/initialData';
 import type { ContactAttachment } from '../types';
 
@@ -44,93 +45,135 @@ function readFileAsDataUrl(file: File): Promise<string> {
 }
 
 export const AboutPage: React.FC = () => {
-  const { settings, categories } = useStore();
+  const { settings, brandName, categories, showPrices } = useStore();
+  const isAliem = isAliemTenant();
+  const inst = settings.institutional;
+  const certBadge =
+    settings.certificationBadge !== undefined
+      ? settings.certificationBadge
+      : isAliem
+      ? 'ISO 9001'
+      : '';
+  const aboutImg =
+    settings.aboutImageUrl ||
+    (isAliem ? 'https://aliem.com.br/wp-content/uploads/2020/05/sede-aliem.jpg' : '');
+  const pillars = inst?.aboutPillars?.length
+    ? inst.aboutPillars.slice(0, 3)
+    : isAliem
+    ? [
+        {
+          title: 'Política da Qualidade',
+          description:
+            'A Aliem Indústria e Comércio Ltda. se compromete a satisfazer as necessidades de seus clientes colocando no mercado produtos confiáveis, atendendo a requisitos aplicáveis, com qualidade assegurada, encorajando seus colaboradores a buscarem melhoria contínua do sistema de gestão da qualidade ISO 9001.',
+        },
+        {
+          title: 'Infraestrutura Industrial',
+          description:
+            'Instalada em área própria de 5.000 metros quadrados no Distrito Industrial Vale do Jatobá em Belo Horizonte/MG, contamos com toda a infraestrutura de moldagem em resina epóxi, prensagem de Premix BMC e laminação de placas PRFV, desde os esboços iniciais até o produto final.',
+        },
+        {
+          title: 'Meio Ambiente & Licenças',
+          description:
+            'Possuímos todas as licenças ambientais e autorizações de trabalho inerentes ao nosso ramo industrial. Nossa empresa é comprometida com o meio ambiente, produzindo com alta performance dielétrica sem agredir ou contaminar o ecossistema.',
+        },
+      ]
+    : [
+        {
+          title: 'Compromisso com Qualidade',
+          description: `${settings.companyName || brandName} atua com foco em confiabilidade, precisão técnica e melhoria contínua no atendimento aos clientes.`,
+        },
+        {
+          title: 'Estrutura & Atendimento',
+          description:
+            'Equipe comercial e técnica preparada para atender cotações, especificações e demandas sob medida em todo o Brasil.',
+        },
+        {
+          title: 'Responsabilidade & Conformidade',
+          description:
+            'Processos alinhados às normas aplicáveis do setor, priorizando segurança, transparência e satisfação do cliente.',
+        },
+      ];
 
   return (
     <div className="aliem-container py-6 sm:py-10 space-y-10 sm:space-y-14">
       {/* Hero */}
       <div className="bg-zinc-900 text-white rounded-3xl p-8 sm:p-12 border-b-4 border-[#F7C51E] grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-        <div className="lg:col-span-7 space-y-4">
+        <div className={`${aboutImg ? 'lg:col-span-7' : 'lg:col-span-12'} space-y-4`}>
           <span className="text-xs font-heading font-bold uppercase tracking-widest text-[#F7C51E]">
-            Institucional • Desde a década de 1990
+            {inst?.aboutEyebrow || 'Institucional'}
           </span>
           <h1 className="font-heading font-black text-3xl sm:text-4xl">
-            {settings.companyName}
+            {settings.companyName || brandName}
           </h1>
           <p className="text-zinc-300 text-sm sm:text-base leading-relaxed">
-            Há mais de 25 anos no mercado com o desafio de oferecer soluções em isolação elétrica,
-            propiciando aos nossos clientes suporte técnico de engenharia, agilidade e qualidade
-            assegurada.
+            {inst?.aboutSummary ||
+              (isAliem
+                ? 'Há mais de 25 anos no mercado com o desafio de oferecer soluções em isolação elétrica, propiciando aos nossos clientes suporte técnico de engenharia, agilidade e qualidade assegurada.'
+                : settings.slogan ||
+                  'Oferecemos soluções técnicas com agilidade, qualidade e atendimento direto para todo o Brasil.')}
           </p>
           <div className="flex flex-wrap gap-3 pt-2">
-            <span className="inline-flex items-center gap-1.5 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-3.5 py-1.5 rounded-full text-xs font-bold">
-              <ShieldCheck className="w-4 h-4" /> Certificada ISO 9001
-            </span>
-            <span className="inline-flex items-center gap-1.5 bg-amber-500/20 text-[#F7C51E] border border-amber-500/30 px-3.5 py-1.5 rounded-full text-xs font-bold">
-              <Factory className="w-4 h-4" /> Área Própria de 5.000 m²
-            </span>
+            {certBadge && (
+              <span className="inline-flex items-center gap-1.5 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-3.5 py-1.5 rounded-full text-xs font-bold">
+                <ShieldCheck className="w-4 h-4" /> Certificada {certBadge}
+              </span>
+            )}
+            {(inst?.aboutHighlights?.length
+              ? inst.aboutHighlights
+              : isAliem
+              ? ['Área Própria de 5.000 m²']
+              : []
+            ).map((hl, idx) => (
+              <span
+                key={idx}
+                className="inline-flex items-center gap-1.5 bg-amber-500/20 text-[#F7C51E] border border-amber-500/30 px-3.5 py-1.5 rounded-full text-xs font-bold"
+              >
+                <Factory className="w-4 h-4" /> {hl}
+              </span>
+            ))}
           </div>
         </div>
-        <div className="lg:col-span-5">
-          <img
-            src={settings.aboutImageUrl || 'https://aliem.com.br/wp-content/uploads/2020/05/sede-aliem.jpg'}
-            alt="Planta Industrial ALIEM em Belo Horizonte"
-            className="w-full aspect-[4/3] object-cover object-bottom rounded-2xl border-2 border-zinc-700 shadow-lg"
-          />
-        </div>
+        {aboutImg && (
+          <div className="lg:col-span-5">
+            <img
+              src={aboutImg}
+              alt={settings.companyName || brandName}
+              className="w-full aspect-[4/3] object-cover object-bottom rounded-2xl border-2 border-zinc-700 shadow-lg"
+            />
+          </div>
+        )}
       </div>
 
       {/* Pillars */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-3">
-          <div className="w-12 h-12 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center">
-            <Award className="w-6 h-6" />
-          </div>
-          <h2 className="font-heading font-bold text-lg text-slate-900">Política da Qualidade</h2>
-          <p className="text-sm text-slate-600 leading-relaxed">
-            A Aliem Indústria e Comércio Ltda. se compromete a satisfazer as necessidades de seus
-            clientes colocando no mercado produtos confiáveis, atendendo a requisitos aplicáveis,
-            com qualidade assegurada, encorajando seus colaboradores a buscarem melhoria contínua do
-            sistema de gestão da qualidade ISO 9001.
-          </p>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-3">
-          <div className="w-12 h-12 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center">
-            <Factory className="w-6 h-6" />
-          </div>
-          <h2 className="font-heading font-bold text-lg text-slate-900">
-            Infraestrutura Industrial
-          </h2>
-          <p className="text-sm text-slate-600 leading-relaxed">
-            Instalada em área própria de 5.000 metros quadrados no Distrito Industrial Vale do
-            Jatobá em Belo Horizonte/MG, contamos com toda a infraestrutura de moldagem em resina
-            epóxi, prensagem de Premix BMC e laminação de placas PRFV, desde os esboços iniciais até
-            o produto final.
-          </p>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-3">
-          <div className="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center">
-            <Leaf className="w-6 h-6" />
-          </div>
-          <h2 className="font-heading font-bold text-lg text-slate-900">Meio Ambiente & Licenças</h2>
-          <p className="text-sm text-slate-600 leading-relaxed">
-            Possuímos todas as licenças ambientais e autorizações de trabalho inerentes ao nosso
-            ramo industrial. Nossa empresa é comprometida com o meio ambiente, produzindo com alta
-            performance dielétrica sem agredir ou contaminar o ecossistema.
-          </p>
-        </div>
+        {pillars.map((pillar, idx) => {
+          const PillarIcon = [Award, Factory, Leaf][idx % 3];
+          return (
+            <div key={idx} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-3">
+              <div
+                className={`w-12 h-12 rounded-xl flex items-center justify-center ${
+                  idx === 2 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                }`}
+              >
+                <PillarIcon className="w-6 h-6" />
+              </div>
+              <h2 className="font-heading font-bold text-lg text-slate-900">{pillar.title}</h2>
+              <p className="text-sm text-slate-600 leading-relaxed">{pillar.description}</p>
+            </div>
+          );
+        })}
       </div>
 
       {/* CTA */}
       <div className="bg-amber-50 border border-amber-200 rounded-2xl p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
         <div>
           <h3 className="font-heading font-extrabold text-xl text-slate-900">
-            Pronto para adquirir direto da fábrica?
+            {showPrices
+              ? 'Pronto para adquirir direto da fábrica?'
+              : 'Pronto para solicitar seu orçamento?'}
           </h3>
           <p className="text-sm text-slate-600 mt-1">
-            Navegue pelas {categories.length || 11} categorias de produtos em linha ou fale com nossa engenharia.
+            Navegue pelas {categories.length} categorias de produtos em linha ou fale com nossa equipe.
           </p>
         </div>
         <div className="flex gap-3">
@@ -138,7 +181,7 @@ export const AboutPage: React.FC = () => {
             to="/catalogo"
             className="bg-[#F7C51E] hover:bg-[#EEB908] text-zinc-900 font-heading font-bold text-xs uppercase px-6 py-3.5 rounded-xl"
           >
-            Ir para a Loja
+            {showPrices ? 'Ir para a Loja' : 'Ver Catálogo'}
           </Link>
           <Link
             to="/contato"
@@ -153,7 +196,7 @@ export const AboutPage: React.FC = () => {
 };
 
 export const CatalogsPdfPage: React.FC = () => {
-  const { categories, isSincoConnected } = useStore();
+  const { categories, brandName, isSincoConnected } = useStore();
   const dynamicCatalogs = categories
     .filter((c) => Boolean(c.catalogPdfUrl))
     .map((c) => ({
@@ -164,7 +207,7 @@ export const CatalogsPdfPage: React.FC = () => {
   const catalogsToShow =
     dynamicCatalogs.length > 0
       ? dynamicCatalogs
-      : !isSincoConnected && categories.length === 0
+      : isAliemTenant() && !isSincoConnected && categories.length === 0
         ? TECHNICAL_CATALOGS
         : [];
 
@@ -172,7 +215,7 @@ export const CatalogsPdfPage: React.FC = () => {
     <div className="aliem-container py-6 sm:py-10 space-y-6 sm:space-y-8">
       <div className="bg-zinc-900 text-white rounded-2xl p-6 sm:p-8 border-b-4 border-[#F7C51E]">
         <span className="text-xs font-heading font-bold uppercase tracking-widest text-[#F7C51E]">
-          Biblioteca de Engenharia ALIEM
+          Biblioteca Técnica {brandName}
         </span>
         <h1 className="font-heading font-black text-2xl sm:text-3xl mt-1">
           Catálogos Técnicos e Desenhos Dimensionais (PDF)
@@ -216,12 +259,30 @@ export const CatalogsPdfPage: React.FC = () => {
 };
 
 export const ContactPage: React.FC = () => {
-  const { settings, sendContactMessage } = useStore();
+  const { settings, brandName, sendContactMessage } = useStore();
+  const isAliem = isAliemTenant();
+  const subjectOptions = settings.institutional?.contactSubjects?.length
+    ? settings.institutional.contactSubjects
+    : isAliem
+    ? [
+        'Desenvolvimento de Peça Especial sob Desenho',
+        'Cotação de Grande Lote Industrial / Contrato Anual',
+        'Dúvida Técnica de Engenharia (Tensão / NBI / Insertos)',
+        'Cadastro Faturamento B2B',
+        'Outros Assuntos',
+      ]
+    : [
+        'Solicitação de Orçamento',
+        'Desenvolvimento / Peça Especial',
+        'Dúvida Técnica de Produto',
+        'Cadastro Comercial B2B',
+        'Outros Assuntos',
+      ];
   const [name, setName] = useState('');
   const [company, setCompany] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [subject, setSubject] = useState('Desenvolvimento de Peça Especial sob Desenho');
+  const [subject, setSubject] = useState(subjectOptions[0]);
   const [customSpec, setCustomSpec] = useState('');
   const [message, setMessage] = useState('');
   const [attachments, setAttachments] = useState<ContactAttachment[]>([]);
@@ -331,7 +392,7 @@ export const ContactPage: React.FC = () => {
           Atendimento Comercial & Engenharia
         </span>
         <h1 className="font-heading font-black text-2xl sm:text-3xl mt-1">
-          Fale com a ALIEM ou Solicite Peças Sob Projeto
+          Fale com a {brandName} ou Solicite Peças Sob Projeto
         </h1>
         <p className="text-sm text-zinc-300 mt-1">
           Envie sua solicitação com desenhos, fotos, vídeos ou arquivos técnicos (até 5 MB cada) diretamente para nossa equipe.
@@ -477,23 +538,26 @@ export const ContactPage: React.FC = () => {
                 onChange={(e) => setSubject(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:border-[#F7C51E]"
               >
-                <option>Desenvolvimento de Peça Especial sob Desenho</option>
-                <option>Cotação de Grande Lote Industrial / Contrato Anual</option>
-                <option>Dúvida Técnica de Engenharia (Tensão / NBI / Insertos)</option>
-                <option>Cadastro Faturamento B2B</option>
-                <option>Outros Assuntos</option>
+                {subjectOptions.map((opt) => (
+                  <option key={opt}>{opt}</option>
+                ))}
               </select>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Especificação Resumida (Opcional - Tensão, Quantidade, Norma)
+                Especificação Resumida (Opcional)
               </label>
               <input
                 type="text"
                 value={customSpec}
                 onChange={(e) => setCustomSpec(e.target.value)}
-                placeholder="Ex: 200 pçs Isolador Epóxi 24kV rosca M16 especial"
+                placeholder={
+                  settings.institutional?.contactSpecPlaceholder ||
+                  (isAliem
+                    ? 'Ex: 200 pçs Isolador Epóxi 24kV rosca M16 especial'
+                    : 'Ex: Código, quantidade, material ou norma desejada')
+                }
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#F7C51E]"
               />
             </div>
@@ -645,7 +709,7 @@ export const ContactPage: React.FC = () => {
               className="bg-[#F7C51E] hover:bg-[#EEB908] disabled:opacity-60 text-zinc-900 font-heading font-extrabold text-xs uppercase tracking-wider px-7 py-4 rounded-xl shadow flex items-center gap-2 cursor-pointer"
             >
               {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-              <span>{sending ? 'Enviando...' : 'Enviar para Engenharia ALIEM'}</span>
+              <span>{sending ? 'Enviando...' : `Enviar para ${brandName}`}</span>
             </button>
           </form>
         </div>

@@ -25,6 +25,8 @@ import {
   sendCustomerAgentMessage,
   clearCustomerAgentChat,
   getOrCreateVisitorChatSessionId,
+  getActiveLojaSlug,
+  isAliemTenant,
   isUnauthorizedError,
   SincoHttpError,
   type PublicAgentStatus,
@@ -59,6 +61,7 @@ function addClearedId(storageKey: string, convId: number) {
 export const EcommerceAgentChat: React.FC = () => {
   const {
     products,
+    brandName,
     chatToken,
     chatUser,
     customerUser,
@@ -109,7 +112,7 @@ export const EcommerceAgentChat: React.FC = () => {
   const canChat = Boolean(chatToken || isVisitorMode);
   const activeAuthToken = chatToken || '';
   const activeVisitorSid = chatToken ? undefined : visitorSessionId;
-  const clearedStorageKey = `aliem_chat_cleared_ids_${
+  const clearedStorageKey = `${getActiveLojaSlug()}_chat_cleared_ids_${
     chatToken ? chatUser?.id || chatUser?.email || 'user' : `vis_${visitorSessionId}`
   }`;
 
@@ -118,7 +121,7 @@ export const EcommerceAgentChat: React.FC = () => {
     if (!chatToken && visitorAllowed) return false;
     setLoginId((prev) => prev || customerUser?.email || chatUser?.email || '');
     setSessionExpiredNotice(
-      'Sua sessão expirou ou seu cadastro foi atualizado. Entre novamente com seu e-mail e senha para liberar o Consultor Aliem.'
+      'Sua sessão expirou ou seu cadastro foi atualizado. Entre novamente com seu e-mail e senha para liberar o assistente.'
     );
     setShowLoginPanel(true);
     handleSessionExpired('Sessão expirada. Faça login novamente para continuar no chat.');
@@ -321,7 +324,7 @@ export const EcommerceAgentChat: React.FC = () => {
           ...(res.profileUpdated?.email ? { email: res.profileUpdated.email } : {}),
           ...(res.profileUpdated?.phone ? { phone: res.profileUpdated.phone } : {}),
         });
-        showToast('Cadastro atualizado pelo Consultor Aliem!', 'success');
+        showToast(`Cadastro atualizado pelo ${status?.orchestratorName || 'assistente'}!`, 'success');
       }
       setMessages((prev) => [
         ...prev,
@@ -643,15 +646,29 @@ export const EcommerceAgentChat: React.FC = () => {
                     </p>
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {(showPrices
+                        ? isAliemTenant()
+                          ? [
+                              'Filtrar isoladores de média tensão',
+                              'Preço do MTS-64150',
+                              'Quais formas de pagamento aceitam?',
+                            ]
+                          : [
+                              'Quais produtos vocês oferecem?',
+                              products[0] ? `Preço do ${products[0].code}` : 'Ver catálogo completo',
+                              'Quais formas de pagamento aceitam?',
+                            ]
+                        : isAliemTenant()
                         ? [
-                            'Filtrar isoladores de média tensão',
-                            'Preço do MTS-64150',
-                            'Quais formas de pagamento aceitam?',
-                          ]
-                        : [
                             'Filtrar isoladores de média tensão',
                             'Especificações do MTS-64150',
                             'Adicionar MTS-64150 ao meu orçamento',
+                          ]
+                        : [
+                            'Quais produtos vocês oferecem?',
+                            products[0] ? `Especificações do ${products[0].code}` : 'Como solicitar orçamento?',
+                            products[0]
+                              ? `Adicionar ${products[0].code} ao orçamento`
+                              : `Falar com vendas ${brandName}`,
                           ]
                       ).map((sug) => (
                         <button

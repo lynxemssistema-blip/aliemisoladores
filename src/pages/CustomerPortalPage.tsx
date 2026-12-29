@@ -44,8 +44,8 @@ function getStepIndex(status: OrderStatus): number {
   return idx >= 0 ? idx : 0;
 }
 
-export function formatPaymentLabel(method: string): string {
-  if (method === 'pix') return 'PIX (Gerenciado pela ALIEM)';
+export function formatPaymentLabel(method: string, brandName = 'Loja'): string {
+  if (method === 'pix') return `PIX (Gerenciado pela ${brandName})`;
   if (method === 'boleto_faturado') return 'Faturamento Autorizado (SINCO)';
   if (method === 'cartao_credito') return 'Cartão (Legado)';
   return method;
@@ -53,6 +53,7 @@ export function formatPaymentLabel(method: string): string {
 
 export const CustomerPortalPage: React.FC = () => {
   const {
+    brandName,
     customerUser,
     isCustomerAuthenticated,
     canPlaceOrder,
@@ -90,7 +91,7 @@ export const CustomerPortalPage: React.FC = () => {
         const res = await fetchCustomerAgentConversations(chatToken);
         if (res.quota && res.quota.isPending === false) {
           handleSessionExpired(
-            'Seu cadastro foi aprovado no SINCO! Faça login novamente para liberar pedidos e o Consultor Aliem completo.'
+            `Seu cadastro foi aprovado no SINCO! Faça login novamente para liberar pedidos e o atendimento ${brandName} completo.`
           );
           return;
         }
@@ -110,7 +111,7 @@ export const CustomerPortalPage: React.FC = () => {
         }
       }
     },
-    [chatToken, handleSessionExpired, showToast]
+    [brandName, chatToken, handleSessionExpired, showToast]
   );
 
   useEffect(() => {
@@ -142,7 +143,7 @@ export const CustomerPortalPage: React.FC = () => {
               <User className="w-6 h-6" />
             </div>
             <h1 className="font-heading font-black text-2xl sm:text-3xl">
-              Entrar na ALIEM
+              Entrar na {brandName}
             </h1>
             <p className="text-xs sm:text-sm text-zinc-300 max-w-lg mx-auto">
               Acesse sua conta para acompanhar pedidos ou gerenciar a loja.
@@ -192,7 +193,7 @@ export const CustomerPortalPage: React.FC = () => {
         <div className="space-y-2">
           <div className="inline-flex items-center gap-2 text-[#F7C51E] text-xs font-heading font-bold uppercase tracking-wider">
             <Building2 className="w-4 h-4" />
-            <span>Canal do Cliente ALIEM</span>
+            <span>Canal do Cliente {brandName}</span>
           </div>
           <h1 className="font-heading font-black text-2xl sm:text-3xl">
             Olá, {customerUser.companyName || customerUser.name}
@@ -343,7 +344,7 @@ export const CustomerPortalPage: React.FC = () => {
             <h2 className="font-heading font-bold text-sm text-slate-900 flex items-center gap-2">
               {customerUser.faturamentoAutorizado
                 ? 'Faturamento Autorizado no SINCO'
-                : 'Pagamento Exclusivo via PIX (Gerenciado pela ALIEM)'}
+                : `Pagamento Exclusivo via PIX (Gerenciado pela ${brandName})`}
               <ShieldCheck
                 className={`w-4 h-4 ${
                   customerUser.faturamentoAutorizado ? 'text-emerald-600' : 'text-amber-700'
@@ -354,8 +355,8 @@ export const CustomerPortalPage: React.FC = () => {
               {customerUser.faturamentoAutorizado
                 ? `Seu cadastro PF/PJ possui autorização de faturamento (${
                     customerUser.condicaoFaturamento || 'conforme cadastro SINCO'
-                  }) além da opção PIX. Todo pedido passa por avaliação e aprovação da ALIEM.`
-                : 'Todos os pedidos enviados ficam sob avaliação da ALIEM e o gerenciamento do pagamento é feito exclusivamente via PIX após aprovação. Autorização de faturamento é liberada no cadastro PF/PJ do SINCO.'}
+                  }) além da opção PIX. Todo pedido passa por avaliação e aprovação da ${brandName}.`
+                : `Todos os pedidos enviados ficam sob avaliação da ${brandName} e o gerenciamento do pagamento é feito exclusivamente via PIX após aprovação. Autorização de faturamento é liberada no cadastro PF/PJ do SINCO.`}
             </p>
           </div>
         </div>
@@ -412,7 +413,7 @@ export const CustomerPortalPage: React.FC = () => {
                 Nenhum pedido encontrado neste filtro
               </h3>
               <p className="text-sm text-slate-500 mt-1">
-                Monte seu carrinho no catálogo e envie sua primeira solicitação para avaliação da ALIEM.
+                Monte seu carrinho no catálogo e envie sua primeira solicitação para avaliação da {brandName}.
               </p>
             </div>
             <Link
@@ -452,7 +453,7 @@ export const CustomerPortalPage: React.FC = () => {
                       <p className="text-xs text-slate-500 mt-1">
                         Solicitado em{' '}
                         <strong>{new Date(order.createdAt).toLocaleString('pt-BR')}</strong> •{' '}
-                        Pagamento: <strong>{formatPaymentLabel(order.paymentMethod)}</strong>
+                        Pagamento: <strong>{formatPaymentLabel(order.paymentMethod, brandName)}</strong>
                       </p>
                     </div>
                     <div className="text-right">
@@ -467,7 +468,7 @@ export const CustomerPortalPage: React.FC = () => {
                   {isCanceled ? (
                     <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold flex items-center gap-2">
                       <XCircle className="w-4 h-4 shrink-0" />
-                      <span>Este pedido foi reprovado ou cancelado pela equipe ALIEM.</span>
+                      <span>Este pedido foi reprovado ou cancelado pela equipe {brandName}.</span>
                     </div>
                   ) : (
                     <div className="grid grid-cols-5 gap-1.5 sm:gap-2">

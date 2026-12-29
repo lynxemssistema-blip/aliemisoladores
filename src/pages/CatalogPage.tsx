@@ -9,10 +9,12 @@ import {
   ArrowUpDown,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { isAliemTenant } from '../services/sincoEcommerceApi';
 import { ProductCard } from '../components/ProductCard';
 
 export const CatalogPage: React.FC = () => {
-  const { products, categories, isCartOpen, showPrices } = useStore();
+  const { products, categories, isCartOpen, settings, brandName, showPrices } = useStore();
+  const showVoltageFilter = settings.showVoltageFilter ?? isAliemTenant();
   const [searchParams, setSearchParams] = useSearchParams();
   const productScrollRef = useRef<HTMLDivElement>(null);
 
@@ -139,7 +141,9 @@ export const CatalogPage: React.FC = () => {
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Filtrar código (ex: MTS-75150)..."
+          placeholder={
+            isAliemTenant() ? 'Filtrar código (ex: MTS-75150)...' : 'Filtrar código ou nome...'
+          }
           className="w-full pl-3.5 pr-8 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-[#F7C51E]"
         />
         {searchQuery ? (
@@ -204,34 +208,36 @@ export const CatalogPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Voltage Filter */}
-      <div className="pt-3 border-t border-slate-100">
-        <h3 className="text-xs font-heading font-bold uppercase text-slate-500 mb-2.5">
-          Faixa de Tensão
-        </h3>
-        <div className="space-y-2 text-xs">
-          {[
-            { id: 'todas', label: 'Todas as Tensões' },
-            { id: 'bt', label: 'Baixa Tensão / Até 2,5 kV' },
-            { id: 'mt_15', label: 'Média Tensão (7,2 kV a 17,5 kV)' },
-            { id: 'mt_36', label: 'Média Tensão (24 kV a 36 kV)' },
-          ].map((opt) => (
-            <label
-              key={opt.id}
-              className="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900"
-            >
-              <input
-                type="radio"
-                name="voltageGroup"
-                checked={selectedVoltageGroup === opt.id}
-                onChange={() => setSelectedVoltageGroup(opt.id)}
-                className="accent-zinc-900"
-              />
-              <span>{opt.label}</span>
-            </label>
-          ))}
+      {/* Voltage Filter (apenas quando habilitado para o segmento elétrico) */}
+      {showVoltageFilter && (
+        <div className="pt-3 border-t border-slate-100">
+          <h3 className="text-xs font-heading font-bold uppercase text-slate-500 mb-2.5">
+            Faixa de Tensão
+          </h3>
+          <div className="space-y-2 text-xs">
+            {[
+              { id: 'todas', label: 'Todas as Tensões' },
+              { id: 'bt', label: 'Baixa Tensão / Até 2,5 kV' },
+              { id: 'mt_15', label: 'Média Tensão (7,2 kV a 17,5 kV)' },
+              { id: 'mt_36', label: 'Média Tensão (24 kV a 36 kV)' },
+            ].map((opt) => (
+              <label
+                key={opt.id}
+                className="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900"
+              >
+                <input
+                  type="radio"
+                  name="voltageGroup"
+                  checked={selectedVoltageGroup === opt.id}
+                  onChange={() => setSelectedVoltageGroup(opt.id)}
+                  className="accent-zinc-900"
+                />
+                <span>{opt.label}</span>
+              </label>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 
@@ -253,15 +259,19 @@ export const CatalogPage: React.FC = () => {
             {activeCategoryObj
               ? activeCategoryObj.name
               : showPrices
-              ? 'Loja Oficial ALIEM – Linha Completa'
-              : 'Catálogo Oficial ALIEM – Linha Completa'}
+              ? `Loja Oficial ${brandName} – Linha Completa`
+              : `Catálogo Oficial ${brandName} – Linha Completa`}
           </h1>
           <p className="text-xs text-zinc-300 leading-relaxed line-clamp-2">
             {activeCategoryObj
               ? activeCategoryObj.description
+              : isAliemTenant()
+              ? showPrices
+                ? 'Compre online isoladores de baixa e média tensão, buchas de passagem, castanhas em premix, suportes de barramento e placas PRFV direto da fábrica.'
+                : 'Explore isoladores de baixa e média tensão, buchas de passagem, castanhas em premix, suportes de barramento e placas PRFV e monte seu carrinho de orçamento direto com a fábrica.'
               : showPrices
-              ? 'Compre online isoladores de baixa e média tensão, buchas de passagem, castanhas em premix, suportes de barramento e placas PRFV direto da fábrica.'
-              : 'Explore isoladores de baixa e média tensão, buchas de passagem, castanhas em premix, suportes de barramento e placas PRFV e monte seu carrinho de orçamento direto com a fábrica.'}
+              ? `Compre online diretamente da ${brandName}.`
+              : `Explore o catálogo técnico da ${brandName} e monte seu carrinho de orçamento direto com nossa equipe.`}
           </p>
         </div>
 
@@ -370,7 +380,7 @@ export const CatalogPage: React.FC = () => {
           <div className="relative w-full max-h-[85vh] bg-white rounded-t-3xl sm:rounded-3xl p-5 overflow-y-auto z-10 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <span className="font-heading font-extrabold text-sm uppercase">
-                Filtrar Catálogo ALIEM
+                Filtrar Catálogo {brandName}
               </span>
               <button
                 type="button"

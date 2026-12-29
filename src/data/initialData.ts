@@ -2,6 +2,33 @@ import type { Category, Product, Order, StoreSettings, ContactMessage } from '..
 
 const WP = 'https://aliem.com.br/wp-content/uploads';
 
+export const GENERIC_INITIAL_SETTINGS: StoreSettings = {
+  activeStyle: 'original',
+  ecommerceEnabled: true,
+  showPrices: false,
+  companyName: 'Catálogo Industrial',
+  tradeName: 'Catálogo Oficial',
+  slogan: 'Produtos & Soluções Técnicas Direto de Fábrica',
+  cnpj: '',
+  phone1: '',
+  phone2: '',
+  whatsapp: '',
+  email: '',
+  address: '',
+  district: '',
+  cityState: '',
+  zipCode: '',
+  mapsUrl: '',
+  workingHours: '',
+  pixDiscountPercent: 5,
+  freeShippingThreshold: 0,
+  heroBannerTitle: 'Soluções Industriais Direto da Fábrica',
+  heroBannerSubtitle:
+    'Explore nosso catálogo técnico completo, consulte especificações e envie sua solicitação de orçamento diretamente para nossa equipe comercial.',
+  certificationBadge: '',
+  showVoltageFilter: false,
+};
+
 export const INITIAL_SETTINGS: StoreSettings = {
   activeStyle: 'original',
   ecommerceEnabled: true,
@@ -26,6 +53,8 @@ export const INITIAL_SETTINGS: StoreSettings = {
     'Isoladores e Peças Isolantes de Baixa e Média Tensão Direto da Fábrica',
   heroBannerSubtitle:
     'Há mais de 25 anos fornecendo soluções certificadas ISO 9001 para painéis elétricos, cubículos, pontes rolantes, siderurgia, mineração e aplicações especiais.',
+  certificationBadge: 'ISO 9001',
+  showVoltageFilter: true,
 };
 
 export const CATEGORIES: Category[] = [

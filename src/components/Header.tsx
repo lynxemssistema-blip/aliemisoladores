@@ -20,6 +20,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { useStore, formatBRL } from '../context/StoreContext';
+import { isAliemTenant } from '../services/sincoEcommerceApi';
 
 export const Header: React.FC = () => {
   const {
@@ -29,6 +30,7 @@ export const Header: React.FC = () => {
     isCartOpen,
     setIsCartOpen,
     settings,
+    brandName,
     isEcommerceEnabled,
     showPrices,
     isAdminAuthenticated,
@@ -80,43 +82,54 @@ export const Header: React.FC = () => {
           <div className="aliem-container py-1.5 sm:py-2 flex items-center justify-between gap-2">
             {/* Left Info */}
             <div className="flex items-center gap-3 sm:gap-5 min-w-0">
-              <a
-                href={`tel:${settings.phone1.replace(/\D/g, '')}`}
-                className="flex items-center gap-1.5 hover:text-[#F7C51E] transition-colors shrink-0"
-              >
-                <Phone className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#F7C51E]" />
-                <span className="font-semibold">{settings.phone1}</span>
-              </a>
-              <a
-                href={`mailto:${settings.email}`}
-                className="hidden md:flex items-center gap-1.5 hover:text-[#F7C51E] transition-colors truncate"
-              >
-                <Mail className="w-3.5 h-3.5 text-[#F7C51E] shrink-0" />
-                <span>{settings.email}</span>
-              </a>
-              <a
-                href={settings.mapsUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="hidden xl:flex items-center gap-1.5 hover:text-[#F7C51E] transition-colors truncate"
-              >
-                <MapPin className="w-3.5 h-3.5 text-[#F7C51E] shrink-0" />
-                <span>
-                  {settings.address} – {settings.cityState}
-                </span>
-              </a>
+              {settings.phone1 && (
+                <a
+                  href={`tel:${settings.phone1.replace(/\D/g, '')}`}
+                  className="flex items-center gap-1.5 hover:text-[#F7C51E] transition-colors shrink-0"
+                >
+                  <Phone className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#F7C51E]" />
+                  <span className="font-semibold">{settings.phone1}</span>
+                </a>
+              )}
+              {settings.email && (
+                <a
+                  href={`mailto:${settings.email}`}
+                  className="hidden md:flex items-center gap-1.5 hover:text-[#F7C51E] transition-colors truncate"
+                >
+                  <Mail className="w-3.5 h-3.5 text-[#F7C51E] shrink-0" />
+                  <span>{settings.email}</span>
+                </a>
+              )}
+              {settings.address && (
+                <a
+                  href={settings.mapsUrl || undefined}
+                  target={settings.mapsUrl ? '_blank' : undefined}
+                  rel={settings.mapsUrl ? 'noreferrer' : undefined}
+                  className="hidden xl:flex items-center gap-1.5 hover:text-[#F7C51E] transition-colors truncate"
+                >
+                  <MapPin className="w-3.5 h-3.5 text-[#F7C51E] shrink-0" />
+                  <span>
+                    {settings.address}
+                    {settings.cityState ? ` – ${settings.cityState}` : ''}
+                  </span>
+                </a>
+              )}
             </div>
 
             {/* Right Info */}
             <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
-              <div className="hidden 2xl:flex items-center gap-1.5 text-zinc-400">
-                <Clock className="w-3.5 h-3.5 text-[#F7C51E]" />
-                <span>Seg - Sex: 08:00 às 17:00</span>
-              </div>
-              <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>ISO 9001</span>
-              </span>
+              {settings.workingHours && (
+                <div className="hidden 2xl:flex items-center gap-1.5 text-zinc-400">
+                  <Clock className="w-3.5 h-3.5 text-[#F7C51E]" />
+                  <span>{settings.workingHours}</span>
+                </div>
+              )}
+              {(settings.certificationBadge ?? (isAliemTenant() ? 'ISO 9001' : '')) && (
+                <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>{settings.certificationBadge ?? 'ISO 9001'}</span>
+                </span>
+              )}
               {isAdminAuthenticated ? (
                 <div className="flex items-center gap-1.5">
                   <Link
@@ -189,17 +202,26 @@ export const Header: React.FC = () => {
                 onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
                 className="flex items-center gap-2.5 sm:gap-3 min-w-0 group"
               >
-                <img
-                  src="/logo-aliem.png"
-                  alt="ALIEM – Soluções em Isoladores"
-                  className="h-9 sm:h-12 lg:h-14 w-auto object-contain rounded bg-white p-0.5 shrink-0"
-                />
+                {settings.logoUrl || isAliemTenant() ? (
+                  <img
+                    src={settings.logoUrl || '/logo-aliem.png'}
+                    alt={brandName}
+                    className="h-9 sm:h-12 lg:h-14 w-auto object-contain rounded bg-white p-0.5 shrink-0"
+                  />
+                ) : (
+                  <span className="px-3 py-1.5 rounded-lg bg-zinc-900 text-[#F7C51E] font-heading font-black text-base sm:text-lg tracking-tight shrink-0">
+                    {brandName}
+                  </span>
+                )}
                 <div className="hidden xl:block border-l border-slate-200 pl-3">
                   <span className="block text-[11px] font-heading font-bold tracking-wider uppercase text-amber-600">
                     {showPrices ? 'Loja Direta da Fábrica' : 'Catálogo Direto da Fábrica'}
                   </span>
                   <span className="block text-xs text-slate-500">
-                    Isoladores BT, MT & Peças Técnicas
+                    {settings.slogan ||
+                      (isAliemTenant()
+                        ? 'Isoladores BT, MT & Peças Técnicas'
+                        : 'Catálogo Técnico & Industrial')}
                   </span>
                 </div>
               </Link>
@@ -214,7 +236,12 @@ export const Header: React.FC = () => {
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Buscar por código (MTS-64150, BTP4040, BDP645), tensão (15 kV) ou linha..."
+                placeholder={
+                  settings.institutional?.searchPlaceholder ||
+                  (isAliemTenant()
+                    ? 'Buscar por código (MTS-64150, BTP4040, BDP645), tensão (15 kV) ou linha...'
+                    : 'Buscar por código, referência ou nome do produto...')
+                }
                 className="w-full pl-4 pr-12 py-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-sm focus:outline-none focus:border-[#F7C51E] focus:bg-white transition-all"
               />
               <button
@@ -276,7 +303,11 @@ export const Header: React.FC = () => {
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Digite código (ex: MTS-64150) ou tensão..."
+                  placeholder={
+                    isAliemTenant()
+                      ? 'Digite código (ex: MTS-64150) ou tensão...'
+                      : 'Digite código ou nome do produto...'
+                  }
                   className="w-full pl-3.5 pr-11 py-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-sm focus:outline-none focus:border-[#F7C51E]"
                 />
                 <button
@@ -338,7 +369,11 @@ export const Header: React.FC = () => {
                   className="flex items-center gap-2 bg-[#F7C51E] hover:bg-[#EEB908] text-zinc-900 font-heading font-bold text-xs uppercase tracking-wider px-5 py-3.5 transition-colors cursor-pointer"
                 >
                   <Menu className="w-4 h-4" />
-                  <span>Todas as 11 Categorias</span>
+                  <span>
+                    {categories.length > 0
+                      ? `Todas as ${categories.length} Categorias`
+                      : 'Todas as Categorias'}
+                  </span>
                   <ChevronDown className="w-4 h-4" />
                 </button>
 
@@ -395,24 +430,18 @@ export const Header: React.FC = () => {
               >
                 {showPrices ? 'Loja & Produtos' : 'Catálogo & Produtos'}
               </Link>
-              <Link
-                to="/catalogo?categoria=isoladores-mt"
-                className="px-4 py-3.5 text-xs font-heading font-bold uppercase tracking-wider text-zinc-300 hover:text-[#F7C51E] transition-colors"
-              >
-                Média Tensão (8 a 36 kV)
-              </Link>
-              <Link
-                to="/catalogo?categoria=isoladores-bt"
-                className="px-4 py-3.5 text-xs font-heading font-bold uppercase tracking-wider text-zinc-300 hover:text-[#F7C51E] transition-colors"
-              >
-                Baixa Tensão
-              </Link>
-              <Link
-                to="/catalogo?categoria=isoladores-ponte-rolante"
-                className="px-4 py-3.5 text-xs font-heading font-bold uppercase tracking-wider text-zinc-300 hover:text-[#F7C51E] transition-colors"
-              >
-                Ponte Rolante
-              </Link>
+              {(categories.some((c) => c.showInMenu)
+                ? categories.filter((c) => c.showInMenu).slice(0, 4)
+                : categories.slice(0, 3)
+              ).map((cat) => (
+                <Link
+                  key={cat.id}
+                  to={`/catalogo?categoria=${cat.id}`}
+                  className="px-4 py-3.5 text-xs font-heading font-bold uppercase tracking-wider text-zinc-300 hover:text-[#F7C51E] transition-colors"
+                >
+                  {cat.shortName}
+                </Link>
+              ))}
               <Link
                 to="/catalogos-pdf"
                 className={`px-4 py-3.5 text-xs font-heading font-bold uppercase tracking-wider transition-colors ${
@@ -468,16 +497,24 @@ export const Header: React.FC = () => {
             {/* Drawer Header */}
             <div className="p-4 bg-zinc-900 text-white flex items-center justify-between border-b-2 border-[#F7C51E]">
               <div className="flex items-center gap-2.5">
-                <img
-                  src="/icon-192.png"
-                  alt="ALIEM"
-                  className="w-8 h-8 rounded bg-white p-0.5"
-                />
+                {settings.faviconUrl || settings.logoUrl || isAliemTenant() ? (
+                  <img
+                    src={settings.faviconUrl || settings.logoUrl || '/icon-192.png'}
+                    alt={brandName}
+                    className="w-8 h-8 rounded bg-white p-0.5 object-contain"
+                  />
+                ) : (
+                  <span className="w-8 h-8 rounded bg-[#F7C51E] text-zinc-900 font-heading font-black text-xs flex items-center justify-center shrink-0">
+                    {brandName.slice(0, 2).toUpperCase()}
+                  </span>
+                )}
                 <div>
                   <span className="font-heading font-extrabold text-sm block leading-none">
-                    ALIEM Isoladores
+                    {brandName}
                   </span>
-                  <span className="text-[11px] text-zinc-400">Menu Principal & Loja</span>
+                  <span className="text-[11px] text-zinc-400">
+                    Menu Principal &amp; {showPrices ? 'Loja' : 'Catálogo'}
+                  </span>
                 </div>
               </div>
               <button
@@ -498,7 +535,11 @@ export const Header: React.FC = () => {
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Buscar código (MTS-64150, BTP)..."
+                  placeholder={
+                    isAliemTenant()
+                      ? 'Buscar código (MTS-64150, BTP)...'
+                      : 'Buscar código ou produto...'
+                  }
                   className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-300 text-sm"
                 />
                 <button
@@ -577,7 +618,9 @@ export const Header: React.FC = () => {
               {/* All 11 Categories */}
               <div>
                 <p className="text-[11px] font-heading font-bold uppercase tracking-wider text-slate-400 mb-2">
-                  11 Categorias de Produtos
+                  {categories.length > 0
+                    ? `${categories.length} Categorias de Produtos`
+                    : 'Categorias de Produtos'}
                 </p>
                 <div className="divide-y divide-slate-100 border border-slate-200 rounded-2xl overflow-hidden">
                   {categories.map((c) => (

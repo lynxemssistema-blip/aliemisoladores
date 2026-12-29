@@ -13,9 +13,81 @@ import type {
 } from '../types';
 
 export const SINCO_API_BASE = (import.meta.env.VITE_SINCO_API_URL || 'http://localhost:3099').replace(/\/+$/, '');
-export const LOJA_SLUG = (import.meta.env.VITE_LOJA_SLUG || 'aliem').trim().toLowerCase();
 
-const PUBLIC_BASE = `${SINCO_API_BASE}/api/public/ecommerce/${LOJA_SLUG}`;
+const RESERVED_SUBDOMAINS = new Set(['www', 'app', 'api', 'sinco', 'mail', 'ftp', 'admin']);
+const VALID_SLUG_RE = /^[a-z0-9-]+$/;
+
+function detectInitialLojaSlug(): string {
+  if (typeof window !== 'undefined') {
+    const params = new URLSearchParams(window.location.search);
+    const fromQuery = (params.get('loja') || '').trim().toLowerCase();
+    if (fromQuery && VALID_SLUG_RE.test(fromQuery)) {
+      return fromQuery;
+    }
+    const host = window.location.hostname.trim().toLowerCase();
+    const match = host.match(/^([a-z0-9-]+)\.lynxems\.com\.br$/);
+    if (match && match[1] && !RESERVED_SUBDOMAINS.has(match[1])) {
+      return match[1];
+    }
+  }
+  return (import.meta.env.VITE_LOJA_SLUG || 'aliem').trim().toLowerCase();
+}
+
+let activeLojaSlug = detectInitialLojaSlug();
+export const LOJA_SLUG = activeLojaSlug;
+
+export function getActiveLojaSlug(): string {
+  return activeLojaSlug;
+}
+
+export function setActiveLojaSlug(slug: string): void {
+  const clean = String(slug || '').trim().toLowerCase();
+  if (clean && VALID_SLUG_RE.test(clean)) {
+    activeLojaSlug = clean;
+  }
+}
+
+export function isAliemTenant(): boolean {
+  return activeLojaSlug === 'aliem';
+}
+
+function getPublicBase(): string {
+  return `${SINCO_API_BASE}/api/public/ecommerce/${activeLojaSlug}`;
+}
+
+export async function resolveLojaSlugByHost(): Promise<string> {
+  if (typeof window === 'undefined') return activeLojaSlug;
+  const params = new URLSearchParams(window.location.search);
+  const fromQuery = (params.get('loja') || '').trim().toLowerCase();
+  if (fromQuery && VALID_SLUG_RE.test(fromQuery)) {
+    activeLojaSlug = fromQuery;
+    return activeLojaSlug;
+  }
+  const host = window.location.hostname.trim().toLowerCase().replace(/^www\./, '');
+  if (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    /^([a-z0-9-]+)\.lynxems\.com\.br$/.test(host)
+  ) {
+    return activeLojaSlug;
+  }
+  try {
+    const res = await fetch(
+      `${SINCO_API_BASE}/api/public/ecommerce/resolver-dominio?host=${encodeURIComponent(host)}`
+    );
+    if (res.ok) {
+      const body = await res.json().catch(() => ({}));
+      const resolved = String(body?.data?.slugLoja || body?.slugLoja || '').trim().toLowerCase();
+      if (resolved && VALID_SLUG_RE.test(resolved)) {
+        activeLojaSlug = resolved;
+      }
+    }
+  } catch {
+    // Mantém fallback atual caso o endpoint ainda não esteja publicado
+  }
+  return activeLojaSlug;
+}
+
 const ADMIN_BASE = `${SINCO_API_BASE}/api/ecommerce`;
 
 export function resolveSincoMediaUrl(url?: string | null): string {
@@ -65,10 +137,12 @@ function normalizeProduct(raw: Product): Product {
 }
 
 function normalizeCategory(raw: Category): Category {
+  const rawAny = raw as Category & { exibir_no_menu?: unknown };
   return {
     ...raw,
     imageUrl: resolveSincoMediaUrl(raw.imageUrl),
     catalogPdfUrl: resolveSincoMediaUrl(raw.catalogPdfUrl),
+    showInMenu: Boolean(raw.showInMenu ?? rawAny.exibir_no_menu),
   };
 }
 
@@ -119,7 +193,7 @@ async function requestJson<T>(url: string, options: RequestInit = {}): Promise<T
 }
 
 export async function fetchPublicConfig(): Promise<StoreSettings> {
-  const out = await requestJson<{ ok: boolean; data: StoreSettings }>(`${PUBLIC_BASE}/config`);
+  const out = await requestJson<{ ok: boolean; data: StoreSettings }>(`${getPublicBase()}/config`);
   const cfg = out.data;
   const heroBanners = cfg.heroBanners
     ? Object.fromEntries(
@@ -128,26 +202,30 @@ export async function fetchPublicConfig(): Promise<StoreSettings> {
     : undefined;
   const rawEmail = String(cfg.email || '').trim();
   const normalizedEmail =
-    !rawEmail || rawEmail.toLowerCase() === 'industriaaliem@gmail.com'
+    isAliemTenant() && (!rawEmail || rawEmail.toLowerCase() === 'industriaaliem@gmail.com')
       ? 'vendas@aliem.com.br'
       : rawEmail;
   return {
     ...cfg,
+    slugLoja: cfg.slugLoja || getActiveLojaSlug(),
     ecommerceEnabled: cfg.ecommerceEnabled !== undefined ? Boolean(cfg.ecommerceEnabled) : true,
     showPrices: cfg.showPrices !== undefined ? Boolean(cfg.showPrices) : false,
     email: normalizedEmail,
+    logoUrl: cfg.logoUrl ? resolveSincoMediaUrl(cfg.logoUrl) : null,
+    faviconUrl: cfg.faviconUrl ? resolveSincoMediaUrl(cfg.faviconUrl) : null,
+    ogImageUrl: cfg.ogImageUrl ? resolveSincoMediaUrl(cfg.ogImageUrl) : null,
     aboutImageUrl: resolveSincoMediaUrl(cfg.aboutImageUrl),
     heroBanners,
   };
 }
 
 export async function fetchPublicCategories(): Promise<Category[]> {
-  const out = await requestJson<{ ok: boolean; data: Category[] }>(`${PUBLIC_BASE}/categorias`);
+  const out = await requestJson<{ ok: boolean; data: Category[] }>(`${getPublicBase()}/categorias`);
   return (out.data || []).map(normalizeCategory);
 }
 
 export async function fetchPublicProducts(): Promise<Product[]> {
-  const out = await requestJson<{ ok: boolean; data: Product[] }>(`${PUBLIC_BASE}/produtos`);
+  const out = await requestJson<{ ok: boolean; data: Product[] }>(`${getPublicBase()}/produtos`);
   return (out.data || []).map(normalizeProduct);
 }
 
@@ -160,7 +238,7 @@ export async function syncPublicCart(
   try {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (customerToken) headers.Authorization = `Bearer ${customerToken}`;
-    await fetch(`${PUBLIC_BASE}/carrinhos/sync`, {
+    await fetch(`${getPublicBase()}/carrinhos/sync`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ sessionToken, items }),
@@ -173,7 +251,7 @@ export async function syncPublicCart(
 export async function submitPublicOrder(payload: unknown, customerToken?: string): Promise<Order> {
   const headers: Record<string, string> = {};
   if (customerToken) headers.Authorization = `Bearer ${customerToken}`;
-  const out = await requestJson<{ ok: boolean; data: Order }>(`${PUBLIC_BASE}/pedidos`, {
+  const out = await requestJson<{ ok: boolean; data: Order }>(`${getPublicBase()}/pedidos`, {
     method: 'POST',
     headers,
     body: JSON.stringify(payload),
@@ -237,7 +315,7 @@ export async function lookupSincoCustomerByDocument(
 
   try {
     const res = await fetch(
-      `${PUBLIC_BASE}/clientes/consultar-documento?documento=${encodeURIComponent(digits)}`
+      `${getPublicBase()}/clientes/consultar-documento?documento=${encodeURIComponent(digits)}`
     );
     const body = await res.json().catch(() => ({}));
     if (res.ok && body?.data) {
@@ -333,7 +411,7 @@ export async function checkCustomerBillingAuthorization(
     const params = new URLSearchParams({ documento: document.replace(/\D/g, '') });
     if (email) params.set('email', email.trim().toLowerCase());
     const out = await requestJson<{ ok: boolean; data: CustomerBillingStatus }>(
-      `${PUBLIC_BASE}/clientes/status-faturamento?${params.toString()}`
+      `${getPublicBase()}/clientes/status-faturamento?${params.toString()}`
     );
     return out.data;
   } catch {
@@ -367,7 +445,7 @@ export async function registerSincoCustomer(payload: {
   chatCustomer?: { id: number; name: string; companyName?: string; email: string; statusAprovacao: string };
 } | null> {
   try {
-    const res = await fetch(`${PUBLIC_BASE}/clientes/cadastro`, {
+    const res = await fetch(`${getPublicBase()}/clientes/cadastro`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -407,7 +485,7 @@ export const DEFAULT_COMMUNICATION_CONFIG: StoreCommunicationConfig = {
   },
   email: {
     enabled: false,
-    fromName: 'ALIEM Isoladores Elétricos',
+    fromName: '',
     fromEmail: '',
     replyTo: '',
     smtpHost: '',
@@ -430,7 +508,7 @@ export async function loginSincoCustomer(
   password: string
 ): Promise<{ token: string; chatToken?: string; isPending?: boolean; customer: CustomerAccount } | null> {
   try {
-    const res = await fetch(`${PUBLIC_BASE}/clientes/login`, {
+    const res = await fetch(`${getPublicBase()}/clientes/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identifier, login: identifier, password, senha: password }),
@@ -442,7 +520,7 @@ export async function loginSincoCustomer(
     if (res.status === 403) {
       // Usuário pendente de aprovação pode autenticar via /agentes/chat-login para montar carrinho e enviar resumo
       try {
-        const chatRes = await fetch(`${PUBLIC_BASE}/agentes/chat-login`, {
+        const chatRes = await fetch(`${getPublicBase()}/agentes/chat-login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ identifier, password }),
@@ -517,7 +595,7 @@ export async function sendCartSummary(
     if (authToken && !authToken.startsWith('local_')) {
       headers.Authorization = `Bearer ${authToken}`;
     }
-    const res = await fetch(`${PUBLIC_BASE}/carrinhos/enviar-resumo`, {
+    const res = await fetch(`${getPublicBase()}/carrinhos/enviar-resumo`, {
       method: 'POST',
       headers,
       body: JSON.stringify(payload),
@@ -560,7 +638,7 @@ export async function sendCartSummary(
 
 export async function fetchSincoCustomerProfile(token: string): Promise<CustomerAccount | null> {
   try {
-    const res = await fetch(`${PUBLIC_BASE}/clientes/me`, {
+    const res = await fetch(`${getPublicBase()}/clientes/me`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     const body = await res.json().catch(() => ({}));
@@ -577,7 +655,7 @@ export async function fetchSincoCustomerProfile(token: string): Promise<Customer
 
 export async function fetchSincoCustomerOrders(token: string): Promise<Order[] | null> {
   try {
-    const res = await fetch(`${PUBLIC_BASE}/clientes/pedidos`, {
+    const res = await fetch(`${getPublicBase()}/clientes/pedidos`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!res.ok) return null;
@@ -594,7 +672,7 @@ export async function trackPublicOrder(pedido: string, documentoOuEmail: string)
   if (isEmail) params.set('email', documentoOuEmail.trim());
   else params.set('documento', documentoOuEmail.trim());
   try {
-    const out = await requestJson<{ ok: boolean; data: Order }>(`${PUBLIC_BASE}/pedidos/rastrear?${params.toString()}`);
+    const out = await requestJson<{ ok: boolean; data: Order }>(`${getPublicBase()}/pedidos/rastrear?${params.toString()}`);
     return out.data || null;
   } catch {
     return null;
@@ -618,7 +696,7 @@ function normalizeContactMessage(raw: ContactMessage & { anexos?: ContactMessage
 }
 
 export async function submitPublicMessage(payload: unknown): Promise<ContactMessage> {
-  const out = await requestJson<{ ok: boolean; data: ContactMessage }>(`${PUBLIC_BASE}/mensagens`, {
+  const out = await requestJson<{ ok: boolean; data: ContactMessage }>(`${getPublicBase()}/mensagens`, {
     method: 'POST',
     body: JSON.stringify(payload),
   });
@@ -641,7 +719,7 @@ export async function loginSincoStoreAdmin(
   password: string
 ): Promise<{ token: string; user: SincoAdminUser }> {
   const out = await requestJson<{ ok: boolean; token: string; user: SincoAdminUser }>(
-    `${PUBLIC_BASE}/auth/login`,
+    `${getPublicBase()}/auth/login`,
     {
       method: 'POST',
       body: JSON.stringify({ login, password }),
@@ -751,7 +829,7 @@ export async function updateAdminSettings(token: string, partial: Partial<StoreS
     method: 'PUT',
     headers: authHeaders(token),
     body: JSON.stringify({
-      slug_loja: LOJA_SLUG,
+      slug_loja: getActiveLojaSlug(),
       ...(partial.activeStyle !== undefined ? { tema_ativo: partial.activeStyle } : {}),
       ...(partial.pixDiscountPercent !== undefined ? { pix_desconto_percent: partial.pixDiscountPercent } : {}),
       ...(partial.freeShippingThreshold !== undefined ? { frete_gratis_minimo: partial.freeShippingThreshold } : {}),
@@ -826,7 +904,7 @@ export async function saveAdminCommunicationConfig(
     method: 'PUT',
     headers: authHeaders(token),
     body: JSON.stringify({
-      slug_loja: LOJA_SLUG,
+      slug_loja: getActiveLojaSlug(),
       config_extra_json: {
         comunicacao: nextPayload,
       },
@@ -933,19 +1011,22 @@ export async function testAdminSmtpConnection(
 }
 
 // ── Módulo "E-commerce Agente Inteligente" (Chat Copiloto)
-const VISITOR_CHAT_SESSION_KEY = 'aliem_visitor_chat_session_v1';
+function getVisitorChatSessionKey(): string {
+  return `${getActiveLojaSlug()}_visitor_chat_session_v1`;
+}
 const VISITOR_SESSION_REGEX = /^[a-zA-Z0-9._:-]{12,120}$/;
 
 export function getOrCreateVisitorChatSessionId(): string {
+  const key = getVisitorChatSessionKey();
   try {
-    const existing = localStorage.getItem(VISITOR_CHAT_SESSION_KEY) || '';
+    const existing = localStorage.getItem(key) || '';
     if (VISITOR_SESSION_REGEX.test(existing)) return existing;
     const raw =
       typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
         ? crypto.randomUUID()
         : `${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
     const next = `vis_${raw}`;
-    localStorage.setItem(VISITOR_CHAT_SESSION_KEY, next);
+    localStorage.setItem(key, next);
     return next;
   } catch {
     return `vis_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
@@ -1010,7 +1091,7 @@ export interface AgentChatMessage {
 
 export async function fetchPublicAgentStatus(): Promise<PublicAgentStatus> {
   try {
-    const out = await requestJson<{ ok: boolean; data: PublicAgentStatus }>(`${PUBLIC_BASE}/agentes/status`);
+    const out = await requestJson<{ ok: boolean; data: PublicAgentStatus }>(`${getPublicBase()}/agentes/status`);
     return out.data || { active: false };
   } catch {
     return { active: false };
@@ -1024,7 +1105,7 @@ export async function loginSincoCustomerForChat(identifier: string, password: st
   isPending: boolean;
   customer: CustomerAccount;
 }> {
-  return requestJson(`${PUBLIC_BASE}/agentes/chat-login`, {
+  return requestJson(`${getPublicBase()}/agentes/chat-login`, {
     method: 'POST',
     body: JSON.stringify({ identifier, password }),
   });
@@ -1042,7 +1123,7 @@ export async function fetchCustomerAgentConversations(
       ? `?visitorSessionId=${encodeURIComponent(visitorSessionId)}`
       : '';
   const out = await requestJson<{ ok: boolean; data: Array<{ id: number; titulo: string; qtd_mensagens: number; updatedAt: string }>; quota?: AgentQuota }>(
-    `${PUBLIC_BASE}/agentes/conversas${qs}`,
+    `${getPublicBase()}/agentes/conversas${qs}`,
     chatToken ? { headers: authHeaders(chatToken) } : {}
   );
   return { data: out.data || [], quota: out.quota };
@@ -1058,7 +1139,7 @@ export async function fetchCustomerAgentMessages(
       ? `?visitorSessionId=${encodeURIComponent(visitorSessionId)}`
       : '';
   const out = await requestJson<{ ok: boolean; data: AgentChatMessage[] }>(
-    `${PUBLIC_BASE}/agentes/conversas/${conversationId}/mensagens${qs}`,
+    `${getPublicBase()}/agentes/conversas/${conversationId}/mensagens${qs}`,
     chatToken ? { headers: authHeaders(chatToken) } : {}
   );
   return (out.data || []).map((m) => ({
@@ -1112,7 +1193,7 @@ export async function sendCustomerAgentMessage(
     quota?: AgentQuota;
     updatedCustomer?: Partial<CustomerAccount>;
     profileUpdated?: { email?: string; phone?: string };
-  }>(`${PUBLIC_BASE}/agentes/chat`, {
+  }>(`${getPublicBase()}/agentes/chat`, {
     method: 'POST',
     ...(chatToken ? { headers: authHeaders(chatToken) } : {}),
     body: JSON.stringify(bodyPayload),
@@ -1135,7 +1216,7 @@ export async function clearCustomerAgentChat(
     if (!chatToken && visitorSessionId) {
       bodyPayload.visitorSessionId = visitorSessionId;
     }
-    const res = await fetch(`${PUBLIC_BASE}/agentes/conversas/limpar`, {
+    const res = await fetch(`${getPublicBase()}/agentes/conversas/limpar`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

@@ -15,10 +15,96 @@ import {
   HardHat,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { isAliemTenant } from '../services/sincoEcommerceApi';
 import { ProductCard } from '../components/ProductCard';
 
 export const HomePage: React.FC = () => {
-  const { categories, products, settings, siteStyle, isCartOpen, isEcommerceEnabled, showPrices } = useStore();
+  const { categories, products, settings, brandName, siteStyle, isCartOpen, isEcommerceEnabled, showPrices } = useStore();
+  const isAliem = isAliemTenant();
+  const inst = settings.institutional;
+  const certBadge = settings.certificationBadge !== undefined ? settings.certificationBadge : isAliem ? 'ISO 9001' : '';
+  const heroBg =
+    settings.heroBanners?.[siteStyle] ||
+    (isAliem
+      ? siteStyle === 'corporate'
+        ? 'https://aliem.com.br/wp-content/uploads/2020/05/slide_01.jpg'
+        : siteStyle === 'high_voltage'
+        ? 'https://aliem.com.br/wp-content/uploads/2020/05/slide_03.jpg'
+        : siteStyle === 'minimal'
+        ? 'https://aliem.com.br/wp-content/uploads/2020/05/slide_04.jpg'
+        : 'https://aliem.com.br/wp-content/uploads/2022/12/banner-001.jpg'
+      : '');
+  const aboutImg =
+    settings.aboutImageUrl ||
+    (isAliem ? 'https://aliem.com.br/wp-content/uploads/2020/05/sede-aliem.jpg' : '');
+  const heroBadge =
+    inst?.badgeText ||
+    [
+      'Indústria Brasileira',
+      certBadge || undefined,
+      showPrices ? 'Compra Direta' : 'Direto de Fábrica',
+    ]
+      .filter(Boolean)
+      .join(' • ');
+  const heroMetrics = inst?.heroMetrics?.length
+    ? inst.heroMetrics.slice(0, 3)
+    : isAliem
+    ? [
+        { value: '+25 Anos', label: 'Tradição em Isolação' },
+        { value: '5.000 m²', label: 'Planta Própria (BH/MG)' },
+        { value: `+${products.filter((p) => p.active).length} Itens`, label: 'Pronta Entrega B2B' },
+      ]
+    : [
+        { value: `${categories.length}`, label: 'Linhas de Produtos' },
+        { value: `${products.filter((p) => p.active).length}+`, label: 'Itens no Catálogo' },
+        { value: 'Brasil', label: 'Envio & Atendimento' },
+      ];
+  const trustCards = inst?.trustCards?.length
+    ? inst.trustCards.slice(0, 4)
+    : isAliem
+    ? [
+        {
+          title: 'Qualidade ISO 9001',
+          description:
+            'Rigorosos ensaios dielétricos e mecânicos com rastreabilidade total de lote.',
+        },
+        {
+          title: showPrices ? 'Preço Direto de Fábrica' : 'Direto de Fábrica',
+          description: showPrices
+            ? 'Compre sem intermediários direto da indústria em Belo Horizonte/MG.'
+            : 'Orçamento e atendimento técnico sem intermediários direto da indústria em Belo Horizonte/MG.',
+        },
+        {
+          title: 'Industrialização Sob Medida',
+          description:
+            'Desenvolvemos peças especiais e rasgos de buchas conforme seu desenho técnico.',
+        },
+        {
+          title: 'Compromisso Ambiental',
+          description:
+            'Licenciamento completo e produção limpa com materiais auto-extinguíveis.',
+        },
+      ]
+    : [
+        {
+          title: certBadge ? `Qualidade ${certBadge}` : 'Qualidade Comprovada',
+          description: 'Produtos selecionados com rigoroso controle técnico e rastreabilidade.',
+        },
+        {
+          title: showPrices ? 'Preço Direto' : 'Atendimento Direto',
+          description: showPrices
+            ? `Compre direto da ${brandName} sem intermediários.`
+            : `Solicite orçamentos direto com a equipe comercial da ${brandName}.`,
+        },
+        {
+          title: 'Suporte Especializado',
+          description: 'Atendimento técnico para ajudar na especificação correta do seu projeto.',
+        },
+        {
+          title: 'Atendimento Nacional',
+          description: 'Agilidade na cotação e despacho para todo o território brasileiro.',
+        },
+      ];
 
   const activeProducts = products.filter((p) => p.active);
   const featuredProducts = activeProducts.filter((p) => p.featured).slice(0, 10);
@@ -27,32 +113,19 @@ export const HomePage: React.FC = () => {
     <div className="space-y-12 sm:space-y-16 pb-16">
       {/* HERO BANNER */}
       <section className="relative bg-zinc-900 overflow-hidden">
-        <div
-          className="absolute inset-0 bg-cover bg-center opacity-30"
-          style={{
-            backgroundImage: `url('${
-              settings.heroBanners?.[siteStyle] ||
-              (siteStyle === 'corporate'
-                ? 'https://aliem.com.br/wp-content/uploads/2020/05/slide_01.jpg'
-                : siteStyle === 'high_voltage'
-                ? 'https://aliem.com.br/wp-content/uploads/2020/05/slide_03.jpg'
-                : siteStyle === 'minimal'
-                ? 'https://aliem.com.br/wp-content/uploads/2020/05/slide_04.jpg'
-                : 'https://aliem.com.br/wp-content/uploads/2022/12/banner-001.jpg')
-            }')`,
-          }}
-        />
+        {heroBg && (
+          <div
+            className="absolute inset-0 bg-cover bg-center opacity-30"
+            style={{ backgroundImage: `url('${heroBg}')` }}
+          />
+        )}
         <div className="absolute inset-0 bg-gradient-to-r from-zinc-950 via-zinc-900/95 to-zinc-900/60" />
 
         <div className="relative aliem-container py-10 sm:py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           <div className="lg:col-span-7 space-y-5 sm:space-y-6">
             <div className="inline-flex items-center gap-2 bg-[#F7C51E]/15 border border-[#F7C51E]/40 text-[#F7C51E] px-3 py-1.5 rounded-full text-[10px] sm:text-xs font-heading font-bold uppercase tracking-wider">
               <Factory className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-              <span>
-                {showPrices
-                  ? 'Indústria Brasileira • ISO 9001 • Compra Direta'
-                  : 'Indústria Brasileira • ISO 9001 • Direto de Fábrica'}
-              </span>
+              <span>{heroBadge}</span>
             </div>
 
             <h1 className="font-heading font-black text-2xl sm:text-4xl lg:text-5xl 2xl:text-6xl text-white leading-tight">
@@ -88,24 +161,14 @@ export const HomePage: React.FC = () => {
 
             {/* Key Metrics */}
             <div className="grid grid-cols-3 gap-3 sm:gap-6 pt-5 sm:pt-6 border-t border-zinc-800 max-w-2xl">
-              <div>
-                <span className="block font-heading font-black text-lg sm:text-3xl text-[#F7C51E]">
-                  +25 Anos
-                </span>
-                <span className="text-[11px] sm:text-xs text-zinc-400">Tradição em Isolação</span>
-              </div>
-              <div>
-                <span className="block font-heading font-black text-lg sm:text-3xl text-[#F7C51E]">
-                  5.000 m²
-                </span>
-                <span className="text-[11px] sm:text-xs text-zinc-400">Planta Própria (BH/MG)</span>
-              </div>
-              <div>
-                <span className="block font-heading font-black text-lg sm:text-3xl text-[#F7C51E]">
-                  +{activeProducts.length} Itens
-                </span>
-                <span className="text-[11px] sm:text-xs text-zinc-400">Pronta Entrega B2B</span>
-              </div>
+              {heroMetrics.map((m, idx) => (
+                <div key={idx}>
+                  <span className="block font-heading font-black text-lg sm:text-3xl text-[#F7C51E]">
+                    {m.value}
+                  </span>
+                  <span className="text-[11px] sm:text-xs text-zinc-400">{m.label}</span>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -115,70 +178,30 @@ export const HomePage: React.FC = () => {
               <div className="flex items-center justify-between">
                 <div>
                   <span className="text-[11px] font-heading font-bold uppercase tracking-wider text-amber-600">
-                    Busca Rápida por Classe de Tensão
+                    {isAliem ? 'Busca Rápida por Classe de Tensão' : 'Acesso Rápido por Linha'}
                   </span>
                   <h2 className="font-heading font-extrabold text-lg text-slate-900">
-                    Selecione sua Aplicação
+                    {isAliem ? 'Selecione sua Aplicação' : 'Explore Nossas Categorias'}
                   </h2>
                 </div>
                 <Zap className="w-7 h-7 text-[#F7C51E] fill-[#F7C51E]" />
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
-                <Link
-                  to="/catalogo?categoria=isoladores-bt"
-                  className="p-3.5 rounded-xl border border-slate-200 hover:border-[#F7C51E] hover:bg-amber-50/60 transition-all group"
-                >
-                  <span className="text-xs font-heading font-extrabold text-zinc-900 block group-hover:text-amber-700">
-                    Baixa Tensão (BT)
-                  </span>
-                  <span className="text-[11px] text-slate-500">500 V a 1.500 V • Linha BTP</span>
-                </Link>
-                <Link
-                  to="/catalogo?categoria=isoladores-mt"
-                  className="p-3.5 rounded-xl border border-slate-200 hover:border-[#F7C51E] hover:bg-amber-50/60 transition-all group"
-                >
-                  <span className="text-xs font-heading font-extrabold text-zinc-900 block group-hover:text-amber-700">
-                    Média Tensão (MT)
-                  </span>
-                  <span className="text-[11px] text-slate-500">8 kV a 36 kV • Linha MTS</span>
-                </Link>
-                <Link
-                  to="/catalogo?categoria=buchas-passagem-mt"
-                  className="p-3.5 rounded-xl border border-slate-200 hover:border-[#F7C51E] hover:bg-amber-50/60 transition-all group"
-                >
-                  <span className="text-xs font-heading font-extrabold text-zinc-900 block group-hover:text-amber-700">
-                    Buchas Passagem
-                  </span>
-                  <span className="text-[11px] text-slate-500">7,5 kV a 36 kV • Rasgo Sob Medida</span>
-                </Link>
-                <Link
-                  to="/catalogo?categoria=isoladores-ponte-rolante"
-                  className="p-3.5 rounded-xl border border-slate-200 hover:border-[#F7C51E] hover:bg-amber-50/60 transition-all group"
-                >
-                  <span className="text-xs font-heading font-extrabold text-zinc-900 block group-hover:text-amber-700">
-                    Ponte Rolante
-                  </span>
-                  <span className="text-[11px] text-slate-500">Siderurgia & TR-37 • Linha PPE</span>
-                </Link>
-                <Link
-                  to="/catalogo?categoria=suporte-barramento-epoxi"
-                  className="p-3.5 rounded-xl border border-slate-200 hover:border-[#F7C51E] hover:bg-amber-50/60 transition-all group"
-                >
-                  <span className="text-xs font-heading font-extrabold text-zinc-900 block group-hover:text-amber-700">
-                    Suportes Barramento
-                  </span>
-                  <span className="text-[11px] text-slate-500">Epóxi SPBR & Metálico SPBC</span>
-                </Link>
-                <Link
-                  to="/catalogo?categoria=placas-isolantes-prfv"
-                  className="p-3.5 rounded-xl border border-slate-200 hover:border-[#F7C51E] hover:bg-amber-50/60 transition-all group"
-                >
-                  <span className="text-xs font-heading font-extrabold text-zinc-900 block group-hover:text-amber-700">
-                    Placas PRFV 155°C
-                  </span>
-                  <span className="text-[11px] text-slate-500">1400×800 mm • 2 a 25 mm</span>
-                </Link>
+                {categories.slice(0, 6).map((cat) => (
+                  <Link
+                    key={cat.id}
+                    to={`/catalogo?categoria=${cat.id}`}
+                    className="p-3.5 rounded-xl border border-slate-200 hover:border-[#F7C51E] hover:bg-amber-50/60 transition-all group"
+                  >
+                    <span className="text-xs font-heading font-extrabold text-zinc-900 block group-hover:text-amber-700 truncate">
+                      {cat.shortName}
+                    </span>
+                    <span className="text-[11px] text-slate-500 block truncate">
+                      {[cat.voltageRange, cat.badge].filter(Boolean).join(' • ') || 'Ver linha'}
+                    </span>
+                  </Link>
+                ))}
               </div>
 
               <div className="bg-slate-900 text-white rounded-xl p-3.5 flex items-center justify-between text-xs">
@@ -198,57 +221,21 @@ export const HomePage: React.FC = () => {
       {/* TRUST BENEFITS BAR */}
       <section className="aliem-container -mt-6 sm:-mt-8 relative z-10">
         <div className="bg-white rounded-2xl shadow-lg border border-slate-200 p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
-          <div className="flex items-start gap-3.5">
-            <div className="p-3 rounded-xl bg-amber-100 text-amber-800 shrink-0">
-              <ShieldCheck className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="font-heading font-bold text-sm text-slate-900">Qualidade ISO 9001</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Rigorosos ensaios dielétricos e mecânicos com rastreabilidade total de lote.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3.5">
-            <div className="p-3 rounded-xl bg-amber-100 text-amber-800 shrink-0">
-              <Factory className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="font-heading font-bold text-sm text-slate-900">
-                {showPrices ? 'Preço Direto de Fábrica' : 'Direto de Fábrica'}
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {showPrices
-                  ? 'Compre sem intermediários direto da indústria em Belo Horizonte/MG.'
-                  : 'Orçamento e atendimento técnico sem intermediários direto da indústria em Belo Horizonte/MG.'}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3.5">
-            <div className="p-3 rounded-xl bg-amber-100 text-amber-800 shrink-0">
-              <Wrench className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="font-heading font-bold text-sm text-slate-900">Industrialização Sob Medida</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Desenvolvemos peças especiais e rasgos de buchas conforme seu desenho técnico.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3.5">
-            <div className="p-3 rounded-xl bg-amber-100 text-amber-800 shrink-0">
-              <Leaf className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="font-heading font-bold text-sm text-slate-900">Compromisso Ambiental</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Licenciamento completo e produção limpa com materiais auto-extinguíveis.
-              </p>
-            </div>
-          </div>
+          {[ShieldCheck, Factory, Wrench, Leaf].map((Icon, idx) => {
+            const card = trustCards[idx];
+            if (!card) return null;
+            return (
+              <div key={idx} className="flex items-start gap-3.5">
+                <div className="p-3 rounded-xl bg-amber-100 text-amber-800 shrink-0">
+                  <Icon className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="font-heading font-bold text-sm text-slate-900">{card.title}</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">{card.description}</p>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </section>
 
@@ -257,10 +244,12 @@ export const HomePage: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <span className="text-xs font-heading font-bold uppercase tracking-widest text-amber-600">
-              Linha Completa ALIEM
+              Linha Completa {brandName}
             </span>
             <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-slate-900 mt-1">
-              11 Linhas de Produtos Industriais
+              {categories.length > 0
+                ? `${categories.length} Linhas de Produtos`
+                : 'Linhas de Produtos'}
             </h2>
           </div>
           <Link
@@ -364,33 +353,47 @@ export const HomePage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-6 space-y-5">
             <span className="text-xs font-heading font-bold uppercase tracking-widest text-amber-600">
-              Mercado de Atuação & Engenharia
+              {inst?.aboutEyebrow || 'Mercado de Atuação & Engenharia'}
             </span>
             <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-slate-900">
-              Soluções Confiáveis para os Setores Mais Exigentes do País
+              {inst?.segmentsTitle || 'Soluções Confiáveis para os Setores Mais Exigentes do País'}
             </h2>
             <p className="text-sm text-slate-600 leading-relaxed">
-              Localizada em uma área própria de <strong>5.000 m²</strong> no Distrito Industrial Vale
-              do Jatobá em Belo Horizonte/MG, a <strong>ALIEM Indústria e Comércio Ltda.</strong>{' '}
-              conta com laboratório, ferramentaria e prensas/autoclaves completas para fabricação em
-              Resina Epóxi, Premix (BMC) e Placas PRFV.
+              {inst?.segmentsDescription ||
+                inst?.aboutSummary ||
+                (isAliem
+                  ? 'Localizada em uma área própria de 5.000 m² no Distrito Industrial Vale do Jatobá em Belo Horizonte/MG, a ALIEM Indústria e Comércio Ltda. conta com laboratório, ferramentaria e prensas/autoclaves completas para fabricação em Resina Epóxi, Premix (BMC) e Placas PRFV.'
+                  : `Conheça a ${settings.companyName || brandName}. Atendimento técnico e fornecimento ágil para indústrias e projetos em todo o Brasil.`)}
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-              {[
-                { icon: Cpu, text: 'Montadores de Quadros e Painéis Elétricos' },
-                { icon: HardHat, text: 'Mineração e Indústria Siderúrgica Pesada' },
-                { icon: Building2, text: 'Fabricantes de Pontes Rolantes e Pórticos' },
-                { icon: Zap, text: 'Fabricantes de Chaves e Cubículos de MT' },
-              ].map((seg, i) => (
-                <div
-                  key={i}
-                  className="flex items-center gap-3 p-3.5 rounded-xl bg-white border border-slate-200 shadow-2xs"
-                >
-                  <seg.icon className="w-5 h-5 text-amber-600 shrink-0" />
-                  <span className="text-xs font-semibold text-slate-800">{seg.text}</span>
-                </div>
-              ))}
+              {(inst?.segmentsList?.length
+                ? inst.segmentsList
+                : isAliem
+                ? [
+                    'Montadores de Quadros e Painéis Elétricos',
+                    'Mineração e Indústria Siderúrgica Pesada',
+                    'Fabricantes de Pontes Rolantes e Pórticos',
+                    'Fabricantes de Chaves e Cubículos de MT',
+                  ]
+                : [
+                    'Indústria & Manufatura',
+                    'Engenharia & Projetos',
+                    'Manutenção Industrial',
+                    'Integradores & Distribuidores',
+                  ]
+              ).map((segText, i) => {
+                const SegIcon = [Cpu, HardHat, Building2, Zap][i % 4];
+                return (
+                  <div
+                    key={i}
+                    className="flex items-center gap-3 p-3.5 rounded-xl bg-white border border-slate-200 shadow-2xs"
+                  >
+                    <SegIcon className="w-5 h-5 text-amber-600 shrink-0" />
+                    <span className="text-xs font-semibold text-slate-800">{segText}</span>
+                  </div>
+                );
+              })}
             </div>
 
             <div className="flex flex-wrap gap-3 pt-3">
@@ -398,7 +401,7 @@ export const HomePage: React.FC = () => {
                 to="/sobre"
                 className="inline-flex items-center gap-2 bg-zinc-900 hover:bg-zinc-800 text-white font-heading font-bold text-xs uppercase tracking-wider px-5 py-3 rounded-xl"
               >
-                Conheça Nossa Fábrica
+                Conheça a Empresa
               </Link>
               <Link
                 to="/catalogos-pdf"
@@ -411,22 +414,39 @@ export const HomePage: React.FC = () => {
           </div>
 
           <div className="lg:col-span-6">
-            <div className="relative rounded-2xl overflow-hidden shadow-xl border-4 border-white bg-zinc-900">
-              <img
-                src={settings.aboutImageUrl || 'https://aliem.com.br/wp-content/uploads/2020/05/sede-aliem.jpg'}
-                alt="Sede Industrial ALIEM Belo Horizonte - 5.000 m²"
-                className="w-full aspect-[4/3] object-cover object-bottom"
-              />
-              <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-zinc-950/90 via-zinc-950/45 to-transparent pt-10 pb-4 px-5 text-white">
-                <div className="flex items-center gap-2 text-[#F7C51E] text-xs font-heading font-bold uppercase">
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Sede Própria • Belo Horizonte / MG</span>
+            {aboutImg ? (
+              <div className="relative rounded-2xl overflow-hidden shadow-xl border-4 border-white bg-zinc-900">
+                <img
+                  src={aboutImg}
+                  alt={settings.companyName || brandName}
+                  className="w-full aspect-[4/3] object-cover object-bottom"
+                />
+                <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-zinc-950/90 via-zinc-950/45 to-transparent pt-10 pb-4 px-5 text-white">
+                  <div className="flex items-center gap-2 text-[#F7C51E] text-xs font-heading font-bold uppercase">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>
+                      Sede{settings.cityState ? ` • ${settings.cityState}` : ` • ${brandName}`}
+                    </span>
+                  </div>
+                  {(settings.address || settings.district) && (
+                    <p className="text-sm font-medium mt-1">
+                      {[settings.address, settings.district].filter(Boolean).join(' – ')}
+                    </p>
+                  )}
                 </div>
-                <p className="text-sm font-medium mt-1">
-                  Av. Warlei Aparecido Martins, 585 – Distrito Industrial Vale do Jatobá
-                </p>
               </div>
-            </div>
+            ) : (
+              <div className="rounded-2xl bg-zinc-900 text-white p-8 sm:p-10 shadow-xl border-t-4 border-[#F7C51E] space-y-4">
+                <Factory className="w-10 h-10 text-[#F7C51E]" />
+                <h3 className="font-heading font-black text-2xl">
+                  {settings.companyName || brandName}
+                </h3>
+                {settings.slogan && <p className="text-sm text-zinc-300">{settings.slogan}</p>}
+                {settings.cityState && (
+                  <p className="text-xs text-[#F7C51E] font-bold uppercase">{settings.cityState}</p>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -436,14 +456,19 @@ export const HomePage: React.FC = () => {
         <div className="bg-zinc-900 rounded-2xl sm:rounded-3xl p-6 sm:p-12 border-l-8 border-[#F7C51E] flex flex-col lg:flex-row items-center justify-between gap-6 sm:gap-8 shadow-xl">
           <div className="space-y-2 text-center lg:text-left max-w-2xl">
             <span className="text-xs font-heading font-bold uppercase tracking-widest text-[#F7C51E]">
-              Engenharia & Ferramentaria Própria
+              {inst?.customCtaEyebrow || 'Engenharia & Atendimento Técnico'}
             </span>
             <h2 className="font-heading font-black text-2xl sm:text-3xl text-white">
-              Precisa de algum isolador ou peça técnica especial conforme seu desenho?
+              {inst?.customCtaTitle ||
+                (isAliem
+                  ? 'Precisa de algum isolador ou peça técnica especial conforme seu desenho?'
+                  : `Precisa de uma cotação especial ou especificação técnica na ${brandName}?`)}
             </h2>
             <p className="text-sm text-zinc-300">
-              Industrializamos isoladores com roscas especiais, buchas com rasgos customizados e
-              peças usinadas em PRFV/Epóxi desde o esboço inicial até o lote final.
+              {inst?.customCtaSubtitle ||
+                (isAliem
+                  ? 'Industrializamos isoladores com roscas especiais, buchas com rasgos customizados e peças usinadas em PRFV/Epóxi desde o esboço inicial até o lote final.'
+                  : 'Envie sua lista, desenho técnico, foto ou especificação diretamente para nossa equipe comercial e de engenharia.')}
             </p>
           </div>
           <Link

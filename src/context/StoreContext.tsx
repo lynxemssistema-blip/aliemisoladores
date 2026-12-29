@@ -18,9 +18,13 @@ import {
   CATEGORIES,
   INITIAL_ORDERS,
   INITIAL_SETTINGS,
+  GENERIC_INITIAL_SETTINGS,
   INITIAL_MESSAGES,
 } from '../data/initialData';
 import {
+  getActiveLojaSlug,
+  isAliemTenant,
+  resolveLojaSlugByHost,
   fetchPublicConfig,
   fetchPublicCategories,
   fetchPublicProducts,
@@ -88,6 +92,8 @@ interface StoreContextType {
   customerOrders: Order[];
   messages: ContactMessage[];
   settings: StoreSettings;
+  brandName: string;
+  activeSlug: string;
   isEcommerceEnabled: boolean;
   showPrices: boolean;
   isLoadingStore: boolean;
@@ -180,17 +186,18 @@ interface StoreContextType {
 
 const StoreContext = createContext<StoreContextType | undefined>(undefined);
 
+const STORAGE_PREFIX = getActiveLojaSlug();
 const STORAGE_KEYS = {
-  CART: 'aliem_mvp_cart_v1',
-  SESSION_ORDERS: 'aliem_sinco_session_orders_v1',
-  TOKEN: 'aliem_sinco_admin_token_v1',
-  USER: 'aliem_sinco_admin_user_v1',
-  CUSTOMER_TOKEN: 'aliem_customer_token_v1',
-  CUSTOMER_USER: 'aliem_customer_user_v1',
-  LOCAL_ACCOUNTS: 'aliem_local_customer_accounts_v1',
-  CART_SESSION: 'aliem_cart_session_token_v1',
-  CHAT_TOKEN: 'aliem_chat_token_v1',
-  CHAT_USER: 'aliem_chat_user_v1',
+  CART: `${STORAGE_PREFIX}_mvp_cart_v1`,
+  SESSION_ORDERS: `${STORAGE_PREFIX}_sinco_session_orders_v1`,
+  TOKEN: `${STORAGE_PREFIX}_sinco_admin_token_v1`,
+  USER: `${STORAGE_PREFIX}_sinco_admin_user_v1`,
+  CUSTOMER_TOKEN: `${STORAGE_PREFIX}_customer_token_v1`,
+  CUSTOMER_USER: `${STORAGE_PREFIX}_customer_user_v1`,
+  LOCAL_ACCOUNTS: `${STORAGE_PREFIX}_local_customer_accounts_v1`,
+  CART_SESSION: `${STORAGE_PREFIX}_cart_session_token_v1`,
+  CHAT_TOKEN: `${STORAGE_PREFIX}_chat_token_v1`,
+  CHAT_USER: `${STORAGE_PREFIX}_chat_user_v1`,
 };
 
 function generateCartSessionToken(): string {
@@ -294,9 +301,15 @@ function readInitialCustomerAuth(): {
 }
 
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
-  const [categories, setCategories] = useState<Category[]>(CATEGORIES);
-  const [settings, setSettings] = useState<StoreSettings>(INITIAL_SETTINGS);
+  const [products, setProducts] = useState<Product[]>(() =>
+    isAliemTenant() ? INITIAL_PRODUCTS : []
+  );
+  const [categories, setCategories] = useState<Category[]>(() =>
+    isAliemTenant() ? CATEGORIES : []
+  );
+  const [settings, setSettings] = useState<StoreSettings>(() =>
+    isAliemTenant() ? INITIAL_SETTINGS : GENERIC_INITIAL_SETTINGS
+  );
   const [orders, setOrders] = useState<Order[]>(() => {
     try {
       const saved = sessionStorage.getItem(STORAGE_KEYS.SESSION_ORDERS);
@@ -305,7 +318,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return [];
     }
   });
-  const [messages, setMessages] = useState<ContactMessage[]>(INITIAL_MESSAGES);
+  const [messages, setMessages] = useState<ContactMessage[]>(() =>
+    isAliemTenant() ? INITIAL_MESSAGES : []
+  );
   const [isLoadingStore, setIsLoadingStore] = useState<boolean>(true);
   const [isSincoConnected, setIsSincoConnected] = useState<boolean>(false);
 
@@ -372,9 +387,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, []);
 
+  const [activeSlug, setActiveSlug] = useState<string>(() => getActiveLojaSlug());
+
   const refreshStore = useCallback(async () => {
     setIsLoadingStore(true);
     try {
+      const resolvedSlug = await resolveLojaSlugByHost();
+      setActiveSlug(resolvedSlug);
       const [cfg, cats, prods] = await Promise.all([
         fetchPublicConfig(),
         fetchPublicCategories(),
@@ -404,7 +423,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch (err) {
       console.warn('[SINCO E-commerce] Falha ao conectar, usando dados locais de contingência:', err);
       setIsSincoConnected(false);
-      setOrders((prev) => (prev.length > 0 ? prev : INITIAL_ORDERS));
+      if (isAliemTenant()) {
+        setOrders((prev) => (prev.length > 0 ? prev : INITIAL_ORDERS));
+      }
     } finally {
       setIsLoadingStore(false);
     }
@@ -432,6 +453,47 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const currentStyle = settings.activeStyle || 'original';
     document.documentElement.setAttribute('data-style', currentStyle);
   }, [settings.activeStyle]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const isHex = (v?: string) => Boolean(v && /^#[0-9a-f]{3,8}$/i.test(v.trim()));
+    if (isHex(settings.brandAccentColor)) {
+      root.style.setProperty('--brand-accent', settings.brandAccentColor!.trim());
+    } else {
+      root.style.removeProperty('--brand-accent');
+    }
+    if (isHex(settings.brandPrimaryColor)) {
+      root.style.setProperty('--brand-surface-dark', settings.brandPrimaryColor!.trim());
+    } else {
+      root.style.removeProperty('--brand-surface-dark');
+    }
+  }, [settings.brandAccentColor, settings.brandPrimaryColor]);
+
+  useEffect(() => {
+    const name = settings.tradeName || settings.companyName;
+    const nextTitle =
+      settings.seoTitle ||
+      (name ? `${name}${settings.slogan ? ` – ${settings.slogan}` : ''}` : 'Catálogo Oficial');
+    document.title = nextTitle;
+
+    if (settings.seoDescription) {
+      const meta = document.querySelector('meta[name="description"]');
+      if (meta) meta.setAttribute('content', settings.seoDescription);
+    }
+
+    const iconHref = settings.faviconUrl || settings.logoUrl || '';
+    if (iconHref) {
+      let link = document.querySelector("link[rel='icon']") as HTMLLinkElement | null;
+      if (!link) {
+        link = document.createElement('link');
+        link.rel = 'icon';
+        document.head.appendChild(link);
+      }
+      link.href = iconHref;
+    }
+  }, [settings.seoTitle, settings.seoDescription, settings.tradeName, settings.companyName, settings.slogan, settings.faviconUrl, settings.logoUrl]);
+
+  const brandName = settings.tradeName || settings.companyName || (isAliemTenant() ? 'ALIEM' : 'Catálogo Oficial');
 
   const siteStyle: SiteStyle = settings.activeStyle || 'original';
   const setSiteStyle = (style: SiteStyle) => {
@@ -1173,6 +1235,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       customer: customerUser,
       notes: opts.notes,
       showPrices,
+      brandName,
     });
     const activeToken =
       customerToken && !customerToken.startsWith('local_')
@@ -1256,7 +1319,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setRemoteCustomerOrders((prev) => (prev ? [created, ...prev.filter((o) => o.id !== created.id)] : [created]));
     }
     clearCart();
-    showToast(`Solicitação ${created.orderNumber} enviada para avaliação da ALIEM!`, 'success');
+    showToast(`Solicitação ${created.orderNumber} enviada para avaliação da ${brandName}!`, 'success');
     return created;
   };
 
@@ -1390,6 +1453,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         customerOrders,
         messages,
         settings,
+        brandName,
+        activeSlug,
         isEcommerceEnabled,
         showPrices,
         isLoadingStore,

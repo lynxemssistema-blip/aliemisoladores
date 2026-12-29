@@ -31,6 +31,7 @@ export interface BuildCartSummaryParams {
   customer?: CustomerAccount | null;
   notes?: string;
   showPrices?: boolean;
+  brandName?: string;
 }
 
 export function buildCartSummaryText({
@@ -42,12 +43,13 @@ export function buildCartSummaryText({
   customer,
   notes,
   showPrices = true,
+  brandName = 'Loja Oficial',
 }: BuildCartSummaryParams): string {
   const lines: string[] = [];
   lines.push(
     showPrices
-      ? 'ALIEM Isoladores Elétricos — Resumo do Carrinho'
-      : 'ALIEM Isoladores Elétricos — Solicitação de Orçamento (Carrinho)'
+      ? `${brandName} — Resumo do Carrinho`
+      : `${brandName} — Solicitação de Orçamento (Carrinho)`
   );
   lines.push('--------------------------------------------------');
   if (customer) {
@@ -80,7 +82,7 @@ export function buildCartSummaryText({
     lines.push(`Subtotal dos produtos: ${formatBRL(subtotal)}`);
     lines.push(`Valor estimado no PIX (${pixDiscountPercent}% OFF): ${formatBRL(pixTotal)}`);
   } else {
-    lines.push('Valores e condições comerciais: sob consulta com o setor de vendas ALIEM.');
+    lines.push(`Valores e condições comerciais: sob consulta com o setor de vendas ${brandName}.`);
   }
 
   if (notes && notes.trim()) {
@@ -91,8 +93,8 @@ export function buildCartSummaryText({
   lines.push('');
   lines.push(
     showPrices
-      ? 'Obs.: Este resumo não constitui pedido fechado. A finalização de compra é liberada após aprovação do cadastro no SINCO da ALIEM.'
-      : 'Obs.: Solicitação de orçamento enviada via catálogo online ALIEM (sem pagamento nesta etapa).'
+      ? `Obs.: Este resumo não constitui pedido fechado. A finalização de compra é liberada após aprovação do cadastro no SINCO (${brandName}).`
+      : `Obs.: Solicitação de orçamento enviada via catálogo online ${brandName} (sem pagamento nesta etapa).`
   );
   return lines.join('\n');
 }
@@ -113,6 +115,7 @@ export const SendCartModal: React.FC<SendCartModalProps> = ({
     cartSubtotal,
     cartWeight,
     settings,
+    brandName,
     showPrices,
     customerUser,
     sendCartSummaryToCustomer,
@@ -154,8 +157,9 @@ export const SendCartModal: React.FC<SendCartModalProps> = ({
         customer: customerUser,
         notes,
         showPrices,
+        brandName,
       }),
-    [cart, cartSubtotal, pixTotal, settings.pixDiscountPercent, cartWeight, customerUser, notes, showPrices]
+    [cart, cartSubtotal, pixTotal, settings.pixDiscountPercent, cartWeight, customerUser, notes, showPrices, brandName]
   );
 
   if (!isOpen) return null;
@@ -220,7 +224,7 @@ export const SendCartModal: React.FC<SendCartModalProps> = ({
       : `https://wa.me/?text=${encodeURIComponent(summaryText)}`;
 
   const mailtoHref = `mailto:${encodeURIComponent(email.trim())}?subject=${encodeURIComponent(
-    'Resumo do Carrinho — ALIEM Isoladores'
+    `Resumo do Carrinho — ${brandName}`
   )}&body=${encodeURIComponent(summaryText)}`;
 
   return (

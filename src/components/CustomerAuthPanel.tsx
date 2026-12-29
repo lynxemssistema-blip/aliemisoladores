@@ -45,7 +45,7 @@ export const CustomerAuthPanel: React.FC<CustomerAuthPanelProps> = ({
   signupButtonLabel = 'Concluir Cadastro',
   loginButtonLabel = 'Entrar na Conta',
 }) => {
-  const { registerCustomer, loginCustomer, loginAdmin } = useStore();
+  const { registerCustomer, loginCustomer, loginAdmin, brandName } = useStore();
   const [authTab, setAuthTab] = useState<'login' | 'cadastro'>(defaultTab);
 
   useEffect(() => {
@@ -136,7 +136,7 @@ export const CustomerAuthPanel: React.FC<CustomerAuthPanelProps> = ({
         setLookupState('found_sinco');
         setLookupNotice({
           type: 'success',
-          title: 'Cadastro localizado no SINCO da ALIEM!',
+          title: `Cadastro localizado no SINCO (${brandName})!`,
           detail: sincoRes.alreadyHasPortalAccount
             ? 'Esta empresa já está cadastrada e possui acesso ao portal. Não duplicaremos a empresa — crie um novo usuário (e-mail e senha) ou entre pela aba "Já tenho conta".'
             : 'Esta empresa já está cadastrada no SINCO (não será duplicada). Complete apenas seu acesso de usuário (e-mail e senha).',
@@ -537,7 +537,7 @@ export const CustomerAuthPanel: React.FC<CustomerAuthPanelProps> = ({
 
             {lookupState === 'idle' && (
               <p className="text-[11px] text-slate-500 leading-relaxed">
-                Primeiro informe seu CNPJ ou CPF. Buscaremos primeiro no cadastro da ALIEM (SINCO);
+                Primeiro informe seu CNPJ ou CPF. Buscaremos primeiro no cadastro da {brandName} (SINCO);
                 se não encontrado, consultaremos o CNPJ automaticamente na BrasilAPI. Novos cadastros
                 iniciam em análise no SINCO (já com carrinho e envio por E-mail/WhatsApp liberados).
               </p>
@@ -587,7 +587,7 @@ export const CustomerAuthPanel: React.FC<CustomerAuthPanelProps> = ({
               <p className="text-emerald-700 font-semibold">
                 {faturamentoHint
                   ? `Faturamento autorizado no SINCO${condicaoHint ? ` (${condicaoHint})` : ''}`
-                  : 'Condição padrão: PIX (gerenciado pela ALIEM)'}
+                  : `Condição padrão: PIX (gerenciado por ${brandName})`}
               </p>
             </div>
           )}

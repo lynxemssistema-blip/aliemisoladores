@@ -60,6 +60,7 @@ export interface Category {
   catalogPdfUrl: string;
   voltageRange: string;
   badge?: string;
+  showInMenu?: boolean;
 }
 
 export interface CartItem {
@@ -170,8 +171,28 @@ export interface ContactMessage {
 
 export type SiteStyle = 'original' | 'corporate' | 'high_voltage' | 'minimal';
 
+export interface StoreInstitutionalConfig {
+  badgeText?: string;
+  searchPlaceholder?: string;
+  heroMetrics?: Array<{ value: string; label: string }>;
+  trustCards?: Array<{ title: string; description: string }>;
+  aboutEyebrow?: string;
+  aboutSummary?: string;
+  aboutHighlights?: string[];
+  aboutPillars?: Array<{ title: string; description: string }>;
+  segmentsTitle?: string;
+  segmentsDescription?: string;
+  segmentsList?: string[];
+  customCtaEyebrow?: string;
+  customCtaTitle?: string;
+  customCtaSubtitle?: string;
+  contactSubjects?: string[];
+  contactSpecPlaceholder?: string;
+}
+
 export interface StoreSettings {
   activeStyle?: SiteStyle;
+  slugLoja?: string;
   ecommerceEnabled?: boolean;
   showPrices?: boolean;
   companyName: string;
@@ -192,6 +213,16 @@ export interface StoreSettings {
   freeShippingThreshold: number;
   heroBannerTitle: string;
   heroBannerSubtitle: string;
+  logoUrl?: string | null;
+  faviconUrl?: string | null;
+  ogImageUrl?: string | null;
+  seoTitle?: string;
+  seoDescription?: string;
+  brandPrimaryColor?: string;
+  brandAccentColor?: string;
+  certificationBadge?: string;
+  showVoltageFilter?: boolean;
+  institutional?: StoreInstitutionalConfig;
   aboutImageUrl?: string;
   heroBanners?: Partial<Record<SiteStyle, string>>;
 }

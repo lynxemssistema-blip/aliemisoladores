@@ -33,6 +33,7 @@ import type { PaymentMethod, Order } from '../types';
 
 export const CheckoutPage: React.FC = () => {
   const {
+    brandName,
     cart,
     cartSubtotal,
     cartWeight,
@@ -128,7 +129,7 @@ export const CheckoutPage: React.FC = () => {
 
   const shippingLabel =
     shippingOption === 'retirada'
-      ? 'Retirada na Fábrica ALIEM (Belo Horizonte/MG)'
+      ? `Retirada na ${brandName}${settings.cityState ? ` (${settings.cityState})` : ''}`
       : shippingOption === 'transportadora'
       ? isFreeShipping
         ? 'Frete Grátis (Transportadora Rodoviária)'
@@ -255,6 +256,7 @@ export const CheckoutPage: React.FC = () => {
       },
       notes: quoteNotes.trim() || undefined,
       showPrices: false,
+      brandName,
     });
 
     const companyLabel = [quoteCompany.trim(), quoteDocument.trim() ? `(${quoteDocument.trim()})` : '']
@@ -336,7 +338,7 @@ export const CheckoutPage: React.FC = () => {
                 <CheckCircle2 className="w-9 h-9" />
               </div>
               <span className="inline-block text-xs font-heading font-bold uppercase tracking-widest bg-amber-100 text-amber-900 px-3 py-1 rounded-full">
-                Enviado para Vendas ALIEM
+                Enviado para Vendas {brandName}
               </span>
               <h1 className="font-heading font-black text-2xl sm:text-3xl text-slate-900">
                 Orçamento Recebido com Sucesso!
@@ -344,7 +346,7 @@ export const CheckoutPage: React.FC = () => {
               <p className="text-sm text-slate-600 max-w-lg mx-auto">
                 Sua lista com <strong>{quoteSentSummary.itemCount}</strong>{' '}
                 {quoteSentSummary.itemCount === 1 ? 'item' : 'itens'} foi registrada na caixa
-                comercial da <strong>ALIEM</strong> (SINCO). Nossa equipe retornará para{' '}
+                comercial da <strong>{brandName}</strong> (SINCO). Nossa equipe retornará para{' '}
                 <strong>{quoteSentSummary.email}</strong> com prazos e condições comerciais.
               </p>
             </div>
@@ -395,8 +397,7 @@ export const CheckoutPage: React.FC = () => {
             Seu carrinho de orçamento está vazio
           </h1>
           <p className="text-sm text-slate-500">
-            Adicione isoladores, buchas, suportes ou peças técnicas do catálogo e envie sua lista
-            diretamente para o setor de vendas da ALIEM.
+            Adicione produtos do catálogo e envie sua lista diretamente para o setor de vendas da {brandName}.
           </p>
           <Link
             to="/catalogo"
@@ -415,11 +416,11 @@ export const CheckoutPage: React.FC = () => {
             <Send className="w-3.5 h-3.5" /> Solicitação Comercial sem Pagamento
           </span>
           <h1 className="font-heading font-black text-2xl sm:text-3xl mt-1">
-            Enviar Carrinho para Vendas ALIEM
+            Enviar Carrinho para Vendas {brandName}
           </h1>
           <p className="text-xs sm:text-sm text-zinc-300 mt-1 max-w-2xl">
-            Sua lista de produtos será encaminhada diretamente ao setor comercial/compras da
-            ALIEM no SINCO. Nenhum valor ou pagamento é exigido nesta etapa.
+            Sua lista de produtos será encaminhada diretamente ao setor comercial/compras da{' '}
+            {brandName} no SINCO. Nenhum valor ou pagamento é exigido nesta etapa.
           </p>
         </div>
 
@@ -528,7 +529,7 @@ export const CheckoutPage: React.FC = () => {
                 <span>
                   {quoteSending
                     ? 'Enviando para Vendas...'
-                    : 'Enviar Solicitação para Vendas ALIEM'}
+                    : `Enviar Solicitação para Vendas ${brandName}`}
                 </span>
               </button>
               <button
@@ -588,7 +589,7 @@ export const CheckoutPage: React.FC = () => {
                   </strong>
                 </div>
                 <div className="mt-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-semibold">
-                  Valores e condições comerciais serão informados pelo setor de vendas da ALIEM.
+                  Valores e condições comerciais serão informados pelo setor de vendas da {brandName}.
                 </div>
               </div>
             </div>
@@ -613,14 +614,14 @@ export const CheckoutPage: React.FC = () => {
               <Clock className="w-9 h-9" />
             </div>
             <span className="inline-flex items-center gap-1.5 text-xs font-heading font-bold uppercase tracking-widest bg-amber-100 text-amber-900 border border-amber-300 px-3.5 py-1 rounded-full">
-              Sob Avaliação da ALIEM — Aguardando Aprovação
+              Sob Avaliação da {brandName} — Aguardando Aprovação
             </span>
             <h1 className="font-heading font-black text-2xl sm:text-3xl text-slate-900">
               Solicitação {completedOrder.orderNumber} Enviada para Avaliação!
             </h1>
             <p className="text-sm text-slate-600 max-w-xl mx-auto">
               Sua solicitação foi registrada e está em análise pela equipe da{' '}
-              <strong>ALIEM</strong>. Você pode acompanhar toda a atualização de status no{' '}
+              <strong>{brandName}</strong>. Você pode acompanhar toda a atualização de status no{' '}
               <strong>Canal do Cliente</strong>.
             </p>
           </div>
@@ -632,11 +633,11 @@ export const CheckoutPage: React.FC = () => {
               ) : (
                 <QrCode className="w-5 h-5 text-emerald-600" />
               )}
-              <span>Gerenciamento de Pagamento pela ALIEM</span>
+              <span>Gerenciamento de Pagamento pela {brandName}</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
               O gerenciamento da forma de pagamento é realizado diretamente pela{' '}
-              <strong>ALIEM</strong>. Assim que sua solicitação for aprovada, você receberá as
+              <strong>{brandName}</strong>. Assim que sua solicitação for aprovada, você receberá as
               instruções oficiais para pagamento{' '}
               <strong>
                 {completedOrder.paymentMethod === 'boleto_faturado'
@@ -658,7 +659,7 @@ export const CheckoutPage: React.FC = () => {
             <div className="flex justify-between gap-2">
               <span className="text-slate-500">Condição de Pagamento:</span>
               <span className="font-semibold text-slate-900 text-right">
-                {formatPaymentLabel(completedOrder.paymentMethod)}
+                {formatPaymentLabel(completedOrder.paymentMethod, brandName)}
               </span>
             </div>
             <div className="flex justify-between gap-2">
@@ -778,7 +779,7 @@ export const CheckoutPage: React.FC = () => {
 
       <div className="flex items-center justify-center gap-2 text-xs text-slate-500">
         <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-        <span>Sujeito à aprovação da equipe ALIEM</span>
+        <span>Sujeito à aprovação da equipe {brandName}</span>
       </div>
     </div>
   );
@@ -795,7 +796,7 @@ export const CheckoutPage: React.FC = () => {
             Cadastre-se ou Entre para Solicitar seu Pedido
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Comece informando seu CNPJ ou CPF. Buscaremos primeiro no SINCO da ALIEM; se a empresa
+            Comece informando seu CNPJ ou CPF. Buscaremos primeiro no SINCO da {brandName}; se a empresa
             já estiver cadastrada, você cria apenas seu acesso de usuário (e-mail e senha).
           </p>
         </div>
@@ -820,7 +821,7 @@ export const CheckoutPage: React.FC = () => {
       <div className="aliem-container py-5 sm:py-8 space-y-6">
         <div>
           <span className="text-xs font-heading font-bold uppercase tracking-widest text-amber-600">
-            Cadastro em Análise • SINCO ALIEM
+            Cadastro em Análise • SINCO {brandName}
           </span>
           <h1 className="font-heading font-black text-2xl sm:text-3xl text-slate-900 mt-1">
             Envie Seu Carrinho Enquanto Aguarda Aprovação
@@ -858,7 +859,7 @@ export const CheckoutPage: React.FC = () => {
                   </p>
                   <p className="leading-relaxed">
                     Enquanto seus dados cadastrais estiverem em análise pela equipe da{' '}
-                    <strong>ALIEM no SINCO</strong>, você não pode concluir um pedido de compra —{' '}
+                    <strong>{brandName} no SINCO</strong>, você não pode concluir um pedido de compra —{' '}
                     <strong>mas já pode continuar montando seu carrinho</strong> e enviar o resumo
                     completo para o seu <strong>E-mail</strong> ou <strong>WhatsApp</strong>.
                   </p>
@@ -938,10 +939,10 @@ export const CheckoutPage: React.FC = () => {
           Etapa 2 de 2 • Cliente Identificado
         </span>
         <h1 className="font-heading font-black text-2xl sm:text-3xl text-slate-900 mt-1">
-          Solicitar Pedido ALIEM
+          Solicitar Pedido {brandName}
         </h1>
         <p className="text-sm text-slate-500">
-          Revise seu cadastro, informe o endereço de entrega e envie para avaliação da equipe ALIEM.
+          Revise seu cadastro, informe o endereço de entrega e envie para avaliação da equipe {brandName}.
         </p>
       </div>
 
@@ -993,7 +994,7 @@ export const CheckoutPage: React.FC = () => {
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 {faturamentoAutorizado
                   ? 'Faturamento Autorizado (SINCO)'
-                  : 'Pagamento via PIX (ALIEM)'}
+                  : `Pagamento via PIX (${brandName})`}
               </span>
             </div>
           </div>
@@ -1142,10 +1143,11 @@ export const CheckoutPage: React.FC = () => {
                   />
                   <div>
                     <span className="text-xs font-bold text-slate-900 block">
-                      Retirar na Fábrica ALIEM – Belo Horizonte / MG
+                      Retirar na {brandName}{settings.cityState ? ` – ${settings.cityState}` : ''}
                     </span>
                     <span className="text-[11px] text-slate-500">
-                      Av. Warlei Aparecido Martins, 585 (Seg a Sex, 08h às 17h)
+                      {[settings.address, settings.workingHours].filter(Boolean).join(' • ') ||
+                        'Combinar endereço e horário com nossa equipe'}
                     </span>
                   </div>
                 </div>
@@ -1158,7 +1160,7 @@ export const CheckoutPage: React.FC = () => {
           <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
             <h2 className="font-heading font-bold text-base text-slate-900 flex items-center gap-2">
               <QrCode className="w-5 h-5 text-amber-600" />
-              3. Condição de Pagamento (Gerenciada pela ALIEM)
+              3. Condição de Pagamento (Gerenciada pela {brandName})
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1176,7 +1178,7 @@ export const CheckoutPage: React.FC = () => {
                   PIX ({settings.pixDiscountPercent}% OFF)
                 </span>
                 <span className="text-[11px] text-emerald-700 font-semibold block mt-0.5">
-                  Pagamento exclusivo via PIX — liberado pela ALIEM após aprovação do pedido.
+                  Pagamento exclusivo via PIX — liberado pela {brandName} após aprovação do pedido.
                 </span>
               </button>
 
@@ -1208,7 +1210,7 @@ export const CheckoutPage: React.FC = () => {
                   </div>
                   <p className="text-[11px] text-slate-500 leading-snug">
                     Disponível apenas para clientes PF/PJ com autorização de faturamento ativa no
-                    cadastro do SINCO da ALIEM.
+                    cadastro do SINCO da {brandName}.
                   </p>
                 </div>
               )}
