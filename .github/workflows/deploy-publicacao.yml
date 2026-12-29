@@ -38,7 +38,7 @@ jobs:
           test -f dist/.htaccess
           ls -la dist
 
-      - name: Publish dist to branch Publicação
+      - name: Publish dist to branches publicacao and Publicação
         run: |
           set -e
           cd dist
@@ -48,6 +48,7 @@ jobs:
           git add -A
           git commit -m "build: publicar dist de ${GITHUB_SHA::7}"
           git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push --force origin HEAD:refs/heads/publicacao
           git push --force origin HEAD:refs/heads/Publicação
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
