@@ -11,6 +11,7 @@ import {
   FileText,
   Sparkles,
   Lock,
+  LogIn,
   LogOut,
   History,
   Zap,
@@ -23,7 +24,9 @@ import {
   fetchCustomerAgentMessages,
   sendCustomerAgentMessage,
   clearCustomerAgentChat,
+  getOrCreateVisitorChatSessionId,
   isUnauthorizedError,
+  SincoHttpError,
   type PublicAgentStatus,
   type AgentAction,
   type AgentChatMessage,
@@ -74,6 +77,8 @@ export const EcommerceAgentChat: React.FC = () => {
   const [status, setStatus] = useState<PublicAgentStatus | null>(null);
   const [open, setOpen] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [showLoginPanel, setShowLoginPanel] = useState(false);
+  const [visitorSessionId] = useState<string>(() => getOrCreateVisitorChatSessionId());
 
   const [conversations, setConversations] = useState<
     Array<{ id: number; titulo: string; qtd_mensagens: number; updatedAt: string }>
@@ -97,14 +102,23 @@ export const EcommerceAgentChat: React.FC = () => {
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const userClearedRef = useRef(false);
-  const clearedStorageKey = `aliem_chat_cleared_ids_${chatUser?.id || chatUser?.email || 'anon'}`;
+  const visitorAllowed = Boolean(status?.allowVisitor);
+  const isVisitorMode = !chatToken && visitorAllowed;
+  const canChat = Boolean(chatToken || isVisitorMode);
+  const activeAuthToken = chatToken || '';
+  const activeVisitorSid = chatToken ? undefined : visitorSessionId;
+  const clearedStorageKey = `aliem_chat_cleared_ids_${
+    chatToken ? chatUser?.id || chatUser?.email || 'user' : `vis_${visitorSessionId}`
+  }`;
 
   const recoverFromUnauthorized = (err: unknown): boolean => {
     if (!isUnauthorizedError(err)) return false;
+    if (!chatToken && visitorAllowed) return false;
     setLoginId((prev) => prev || customerUser?.email || chatUser?.email || '');
     setSessionExpiredNotice(
       'Sua sessão expirou ou seu cadastro foi atualizado. Entre novamente com seu e-mail e senha para liberar o Consultor Aliem.'
     );
+    setShowLoginPanel(true);
     handleSessionExpired('Sessão expirada. Faça login novamente para continuar no chat.');
     return true;
   };
@@ -125,26 +139,27 @@ export const EcommerceAgentChat: React.FC = () => {
     }
   }, [messages, open, sending]);
 
-  // Limpa estado local do chat ao fazer logout / trocar conta
+  // Limpa estado local do chat ao trocar identidade (visitante <-> logado / logout)
   useEffect(() => {
-    if (!chatToken) {
-      setConversations([]);
-      setActiveConvId(null);
-      setMessages([]);
-      setQuota(null);
-      setShowHistory(false);
-      setConfirmClear(false);
-      setHadPriorConversations(false);
-      userClearedRef.current = false;
+    setConversations([]);
+    setActiveConvId(null);
+    setMessages([]);
+    setQuota(null);
+    setShowHistory(false);
+    setConfirmClear(false);
+    setHadPriorConversations(false);
+    userClearedRef.current = false;
+    if (chatToken) {
+      setShowLoginPanel(false);
     }
   }, [chatToken]);
 
-  // Restaura automaticamente a última conversa contínua do usuário logado
+  // Restaura automaticamente a última conversa contínua (cliente logado ou visitante)
   useEffect(() => {
-    if (!chatToken || !status?.active) return;
+    if (!canChat || !status?.active) return;
     let alive = true;
 
-    fetchCustomerAgentConversations(chatToken)
+    fetchCustomerAgentConversations(activeAuthToken, activeVisitorSid)
       .then(async (res) => {
         if (!alive) return;
         const allConvs = res.data || [];
@@ -158,7 +173,11 @@ export const EcommerceAgentChat: React.FC = () => {
         if (activeConvId === null && !userClearedRef.current && visibleConvs.length > 0) {
           setLoadingHistory(true);
           try {
-            const list = await fetchCustomerAgentMessages(chatToken, visibleConvs[0].id);
+            const list = await fetchCustomerAgentMessages(
+              activeAuthToken,
+              visibleConvs[0].id,
+              activeVisitorSid
+            );
             if (!alive) return;
             setActiveConvId(visibleConvs[0].id);
             setMessages(list);
@@ -177,7 +196,7 @@ export const EcommerceAgentChat: React.FC = () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chatToken, status?.active, open]);
+  }, [activeAuthToken, activeVisitorSid, canChat, status?.active, open]);
 
   if (!status?.active) return null;
 
@@ -209,10 +228,10 @@ export const EcommerceAgentChat: React.FC = () => {
   };
 
   const handleLoadConv = async (convId: number) => {
-    if (!chatToken) return;
+    if (!canChat) return;
     try {
       setLoadingHistory(true);
-      const list = await fetchCustomerAgentMessages(chatToken, convId);
+      const list = await fetchCustomerAgentMessages(activeAuthToken, convId, activeVisitorSid);
       userClearedRef.current = false;
       setActiveConvId(convId);
       setMessages(list);
@@ -235,11 +254,11 @@ export const EcommerceAgentChat: React.FC = () => {
   };
 
   const handleClearChat = async () => {
-    if (!chatToken || clearing) return;
+    if (!canChat || clearing) return;
     setClearing(true);
     try {
       const targetId = activeConvId;
-      const res = await clearCustomerAgentChat(chatToken, targetId);
+      const res = await clearCustomerAgentChat(activeAuthToken, targetId, activeVisitorSid);
       if (!res.clearedViaBackend && targetId) {
         addClearedId(clearedStorageKey, targetId);
       }
@@ -272,22 +291,24 @@ export const EcommerceAgentChat: React.FC = () => {
     }
     setSessionExpiredNotice('');
     setLoginPwd('');
+    setShowLoginPanel(false);
   };
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     const text = input.trim();
-    if (!text || sending || !chatToken) return;
+    if (!text || sending || !canChat) return;
     userClearedRef.current = false;
     setConfirmClear(false);
     setInput('');
     setMessages((prev) => [...prev, { role: 'user', conteudo: text }]);
     setSending(true);
     try {
-      const res = await sendCustomerAgentMessage(chatToken, {
+      const res = await sendCustomerAgentMessage(activeAuthToken, {
         conversationId: activeConvId,
         message: text,
         currentPage: `${location.pathname}${location.search}`,
+        visitorSessionId: activeVisitorSid,
       });
       setActiveConvId(res.conversationId);
       setHadPriorConversations(true);
@@ -316,10 +337,11 @@ export const EcommerceAgentChat: React.FC = () => {
       if (res.actions?.length) {
         executeActions(res.actions);
       }
-      fetchCustomerAgentConversations(chatToken)
+      fetchCustomerAgentConversations(activeAuthToken, activeVisitorSid)
         .then((c) => {
           const clearedSet = new Set(readClearedIds(clearedStorageKey));
           setConversations((c.data || []).filter((it) => !clearedSet.has(it.id)));
+          if (c.quota) setQuota(c.quota);
         })
         .catch((err) => {
           recoverFromUnauthorized(err);
@@ -329,6 +351,17 @@ export const EcommerceAgentChat: React.FC = () => {
         setInput(text);
         setMessages((prev) => prev.slice(0, -1));
         return;
+      }
+      if (isVisitorMode && err instanceof SincoHttpError && err.status === 429) {
+        const lim = quota?.limitMessages ?? status.visitorLimit ?? 30;
+        setQuota((prev) => ({
+          isVisitor: true,
+          isPending: false,
+          usedMessages: prev?.usedMessages ?? lim,
+          limitMessages: lim,
+          remainingMessages: 0,
+          blocked: true,
+        }));
       }
       const msg = err instanceof Error ? err.message : 'Erro ao enviar mensagem.';
       setMessages((prev) => [
@@ -370,14 +403,16 @@ export const EcommerceAgentChat: React.FC = () => {
                   {status.orchestratorName || 'Assistente Virtual'}
                 </p>
                 <p className="text-[10px] text-zinc-400 truncate">
-                  {chatUser?.isPending
+                  {isVisitorMode
+                    ? `Visitante • ${quota?.usedMessages ?? 0}/${quota?.limitMessages ?? status.visitorLimit ?? 30} msg`
+                    : chatUser?.isPending
                     ? `Cadastro em análise • ${quota?.usedMessages ?? 0}/${quota?.limitMessages ?? status.pendingLimit ?? 30} msg`
                     : status.orchestratorTitle || 'Especialistas Online'}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-1 shrink-0">
-              {chatToken && (
+              {canChat && !showLoginPanel && (
                 <>
                   <button
                     type="button"
@@ -405,17 +440,30 @@ export const EcommerceAgentChat: React.FC = () => {
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => logoutCustomer()}
-                    title="Sair da conta"
-                    aria-label="Sair da conta"
-                    className="p-1.5 rounded-lg text-zinc-300 hover:text-red-400 hover:bg-zinc-800 cursor-pointer"
-                  >
-                    <LogOut className="w-4 h-4" />
-                  </button>
                 </>
               )}
+              {chatToken ? (
+                <button
+                  type="button"
+                  onClick={() => logoutCustomer()}
+                  title="Sair da conta"
+                  aria-label="Sair da conta"
+                  className="p-1.5 rounded-lg text-zinc-300 hover:text-red-400 hover:bg-zinc-800 cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              ) : isVisitorMode ? (
+                <button
+                  type="button"
+                  onClick={() => setShowLoginPanel((v) => !v)}
+                  title="Entrar na conta"
+                  aria-label="Entrar na conta"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-zinc-800 hover:bg-[#F7C51E] text-zinc-200 hover:text-zinc-900 text-[10px] font-bold cursor-pointer transition-colors"
+                >
+                  <LogIn className="w-3 h-3" />
+                  <span>{showLoginPanel ? 'Chat' : 'Entrar'}</span>
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() => setOpen(false)}
@@ -426,7 +474,7 @@ export const EcommerceAgentChat: React.FC = () => {
             </div>
           </div>
 
-          {confirmClear && chatToken && (
+          {confirmClear && canChat && !showLoginPanel && (
             <div className="px-3.5 py-2.5 bg-red-50 border-b border-red-200 flex items-center justify-between gap-2 text-[11px] text-red-900">
               <span className="leading-snug">
                 Apagar toda esta conversa? O histórico exibido no chat será limpo.
@@ -452,19 +500,31 @@ export const EcommerceAgentChat: React.FC = () => {
             </div>
           )}
 
-          {!chatToken ? (
+          {!canChat || showLoginPanel ? (
             <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50">
               <div className="text-center space-y-2">
                 <div className="w-12 h-12 rounded-2xl bg-zinc-900 text-[#F7C51E] flex items-center justify-center mx-auto">
                   <Lock className="w-6 h-6" />
                 </div>
                 <h3 className="font-heading font-bold text-sm text-slate-900">
-                  Atendimento Exclusivo para Clientes Cadastrados
+                  {visitorAllowed
+                    ? `Entre para conversar sem limites com ${status.orchestratorName}`
+                    : 'Atendimento Exclusivo para Clientes Cadastrados'}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Entre com sua conta (mesmo com cadastro em análise, até{' '}
-                  <strong>{status.pendingLimit || 30} mensagens</strong>) para conversar com{' '}
-                  <strong>{status.orchestratorName}</strong>.
+                  {visitorAllowed ? (
+                    <>
+                      Como visitante você tem até{' '}
+                      <strong>{status.visitorLimit || 30} mensagens</strong> sem login. Entre na sua
+                      conta para histórico contínuo, memória personalizada e acesso completo.
+                    </>
+                  ) : (
+                    <>
+                      Entre com sua conta (mesmo com cadastro em análise, até{' '}
+                      <strong>{status.pendingLimit || 30} mensagens</strong>) para conversar com{' '}
+                      <strong>{status.orchestratorName}</strong>.
+                    </>
+                  )}
                 </p>
               </div>
 
@@ -507,7 +567,16 @@ export const EcommerceAgentChat: React.FC = () => {
                 </button>
               </form>
 
-              <div className="text-center">
+              <div className="text-center space-y-2.5">
+                {visitorAllowed && !quota?.blocked && (
+                  <button
+                    type="button"
+                    onClick={() => setShowLoginPanel(false)}
+                    className="w-full py-2 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer"
+                  >
+                    Continuar conversando como visitante
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -685,9 +754,37 @@ export const EcommerceAgentChat: React.FC = () => {
               </div>
 
               {quota?.blocked ? (
-                <div className="p-3 bg-amber-50 border-t border-amber-200 text-[11px] text-amber-900 font-semibold text-center">
-                  Limite de {quota.limitMessages} mensagens atingido enquanto seu cadastro está em análise.
-                </div>
+                quota.isVisitor || isVisitorMode ? (
+                  <div className="p-3 bg-amber-50 border-t border-amber-200 text-[11px] text-amber-900 text-center space-y-2">
+                    <p className="font-semibold leading-snug">
+                      Você atingiu o limite de {quota.limitMessages} mensagens como visitante.
+                      Entre ou crie sua conta grátis para continuar.
+                    </p>
+                    <div className="flex items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowLoginPanel(true)}
+                        className="px-3 py-1.5 rounded-lg bg-zinc-900 text-[#F7C51E] font-bold text-[11px] cursor-pointer"
+                      >
+                        Entrar na conta
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpen(false);
+                          navigate('/cliente?tab=cadastro&novo=1');
+                        }}
+                        className="px-3 py-1.5 rounded-lg border border-amber-400 bg-white text-amber-900 font-bold text-[11px] cursor-pointer"
+                      >
+                        Criar cadastro grátis
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-3 bg-amber-50 border-t border-amber-200 text-[11px] text-amber-900 font-semibold text-center">
+                    Limite de {quota.limitMessages} mensagens atingido enquanto seu cadastro está em análise.
+                  </div>
+                )
               ) : (
                 <form
                   onSubmit={handleSend}

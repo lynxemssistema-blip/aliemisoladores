@@ -902,6 +902,25 @@ export async function testAdminSmtpConnection(
 }
 
 // ── Módulo "E-commerce Agente Inteligente" (Chat Copiloto)
+const VISITOR_CHAT_SESSION_KEY = 'aliem_visitor_chat_session_v1';
+const VISITOR_SESSION_REGEX = /^[a-zA-Z0-9._:-]{12,120}$/;
+
+export function getOrCreateVisitorChatSessionId(): string {
+  try {
+    const existing = localStorage.getItem(VISITOR_CHAT_SESSION_KEY) || '';
+    if (VISITOR_SESSION_REGEX.test(existing)) return existing;
+    const raw =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+    const next = `vis_${raw}`;
+    localStorage.setItem(VISITOR_CHAT_SESSION_KEY, next);
+    return next;
+  } catch {
+    return `vis_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+  }
+}
+
 export interface PublicAgentStatus {
   active: boolean;
   orchestratorName?: string;
@@ -910,6 +929,8 @@ export interface PublicAgentStatus {
   welcomeMessage?: string;
   widgetColor?: string;
   widgetPosition?: 'bottom-right' | 'bottom-left';
+  allowVisitor?: boolean;
+  visitorLimit?: number;
   allowPending?: boolean;
   pendingLimit?: number;
   allowSiteActions?: boolean;
@@ -936,6 +957,7 @@ export interface AgentAction {
 }
 
 export interface AgentQuota {
+  isVisitor?: boolean;
   isPending: boolean;
   usedMessages: number;
   limitMessages: number | null;
@@ -977,21 +999,36 @@ export async function loginSincoCustomerForChat(identifier: string, password: st
   });
 }
 
-export async function fetchCustomerAgentConversations(chatToken: string): Promise<{
+export async function fetchCustomerAgentConversations(
+  chatToken: string,
+  visitorSessionId?: string
+): Promise<{
   data: Array<{ id: number; titulo: string; qtd_mensagens: number; updatedAt: string }>;
   quota?: AgentQuota;
 }> {
+  const qs =
+    !chatToken && visitorSessionId
+      ? `?visitorSessionId=${encodeURIComponent(visitorSessionId)}`
+      : '';
   const out = await requestJson<{ ok: boolean; data: Array<{ id: number; titulo: string; qtd_mensagens: number; updatedAt: string }>; quota?: AgentQuota }>(
-    `${PUBLIC_BASE}/agentes/conversas`,
-    { headers: authHeaders(chatToken) }
+    `${PUBLIC_BASE}/agentes/conversas${qs}`,
+    chatToken ? { headers: authHeaders(chatToken) } : {}
   );
   return { data: out.data || [], quota: out.quota };
 }
 
-export async function fetchCustomerAgentMessages(chatToken: string, conversationId: number): Promise<AgentChatMessage[]> {
+export async function fetchCustomerAgentMessages(
+  chatToken: string,
+  conversationId: number,
+  visitorSessionId?: string
+): Promise<AgentChatMessage[]> {
+  const qs =
+    !chatToken && visitorSessionId
+      ? `?visitorSessionId=${encodeURIComponent(visitorSessionId)}`
+      : '';
   const out = await requestJson<{ ok: boolean; data: AgentChatMessage[] }>(
-    `${PUBLIC_BASE}/agentes/conversas/${conversationId}/mensagens`,
-    { headers: authHeaders(chatToken) }
+    `${PUBLIC_BASE}/agentes/conversas/${conversationId}/mensagens${qs}`,
+    chatToken ? { headers: authHeaders(chatToken) } : {}
   );
   return (out.data || []).map((m) => ({
     ...m,
@@ -1003,7 +1040,12 @@ export async function fetchCustomerAgentMessages(chatToken: string, conversation
 
 export async function sendCustomerAgentMessage(
   chatToken: string,
-  payload: { conversationId?: number | null; message: string; currentPage?: string }
+  payload: {
+    conversationId?: number | null;
+    message: string;
+    currentPage?: string;
+    visitorSessionId?: string;
+  }
 ): Promise<{
   ok: boolean;
   conversationId: number;
@@ -1018,6 +1060,14 @@ export async function sendCustomerAgentMessage(
   updatedCustomer?: Partial<CustomerAccount>;
   profileUpdated?: { email?: string; phone?: string };
 }> {
+  const bodyPayload: Record<string, unknown> = {
+    conversationId: payload.conversationId ?? null,
+    message: payload.message,
+    currentPage: payload.currentPage,
+  };
+  if (!chatToken && payload.visitorSessionId) {
+    bodyPayload.visitorSessionId = payload.visitorSessionId;
+  }
   const out = await requestJson<{
     ok: boolean;
     conversationId: number;
@@ -1033,8 +1083,8 @@ export async function sendCustomerAgentMessage(
     profileUpdated?: { email?: string; phone?: string };
   }>(`${PUBLIC_BASE}/agentes/chat`, {
     method: 'POST',
-    headers: authHeaders(chatToken),
-    body: JSON.stringify(payload),
+    ...(chatToken ? { headers: authHeaders(chatToken) } : {}),
+    body: JSON.stringify(bodyPayload),
   });
   return {
     ...out,
@@ -1044,16 +1094,23 @@ export async function sendCustomerAgentMessage(
 
 export async function clearCustomerAgentChat(
   chatToken: string,
-  conversationId?: number | null
+  conversationId?: number | null,
+  visitorSessionId?: string
 ): Promise<{ ok: boolean; clearedViaBackend: boolean; message: string }> {
   try {
+    const bodyPayload: Record<string, unknown> = {
+      conversationId: conversationId ?? null,
+    };
+    if (!chatToken && visitorSessionId) {
+      bodyPayload.visitorSessionId = visitorSessionId;
+    }
     const res = await fetch(`${PUBLIC_BASE}/agentes/conversas/limpar`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...authHeaders(chatToken),
+        ...(chatToken ? authHeaders(chatToken) : {}),
       },
-      body: JSON.stringify({ conversationId: conversationId ?? null }),
+      body: JSON.stringify(bodyPayload),
     });
     const body = await res.json().catch(() => ({}));
     if (res.status === 404) {
