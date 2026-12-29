@@ -15,30 +15,109 @@ import type {
 
 export const SINCO_API_BASE = (import.meta.env.VITE_SINCO_API_URL || 'http://localhost:3099').replace(/\/+$/, '');
 
-const RESERVED_SUBDOMAINS = new Set(['www', 'app', 'api', 'sinco', 'mail', 'ftp', 'admin']);
+const RESERVED_SUBDOMAINS = new Set([
+  'www',
+  'app',
+  'api',
+  'sinco',
+  'mail',
+  'ftp',
+  'admin',
+  'loja',
+  'lojas',
+  'catalogo',
+  'store',
+]);
+const SHARED_HUB_HOSTS = new Set([
+  'loja.lynxems.com.br',
+  'lojas.lynxems.com.br',
+  'catalogo.lynxems.com.br',
+  'store.lynxems.com.br',
+]);
+const APP_ROUTE_SEGMENTS = new Set([
+  'catalogo',
+  'produto',
+  'checkout',
+  'rastrear',
+  'cliente',
+  'sobre',
+  'catalogos-pdf',
+  'contato',
+  'admin',
+]);
 const VALID_SLUG_RE = /^[a-z0-9-]+$/;
 
-function detectInitialLojaSlug(): string {
-  if (typeof window !== 'undefined') {
-    const params = new URLSearchParams(window.location.search);
-    const fromQuery = (params.get('loja') || '').trim().toLowerCase();
-    if (fromQuery && VALID_SLUG_RE.test(fromQuery)) {
-      return fromQuery;
-    }
-    const host = window.location.hostname.trim().toLowerCase();
-    const match = host.match(/^([a-z0-9-]+)\.lynxems\.com\.br$/);
-    if (match && match[1] && !RESERVED_SUBDOMAINS.has(match[1])) {
-      return match[1];
-    }
-  }
-  return (import.meta.env.VITE_LOJA_SLUG || 'aliem').trim().toLowerCase();
+interface InitialTenantContext {
+  slug: string;
+  basename: string;
+  isHubMissingSlug: boolean;
 }
 
-let activeLojaSlug = detectInitialLojaSlug();
+function detectInitialTenantContext(): InitialTenantContext {
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname.trim().toLowerCase().replace(/^www\./, '');
+    const isHub = SHARED_HUB_HOSTS.has(host);
+    const isLocal = host === 'localhost' || host === '127.0.0.1';
+    const params = new URLSearchParams(window.location.search);
+    const fromQuery = (params.get('loja') || '').trim().toLowerCase();
+    const firstSeg = window.location.pathname.replace(/^\/+/, '').split('/')[0]?.trim().toLowerCase() || '';
+
+    if ((isHub || isLocal) && firstSeg && VALID_SLUG_RE.test(firstSeg) && !APP_ROUTE_SEGMENTS.has(firstSeg)) {
+      return {
+        slug: firstSeg,
+        basename: `/${firstSeg}`,
+        isHubMissingSlug: false,
+      };
+    }
+
+    if (fromQuery && VALID_SLUG_RE.test(fromQuery)) {
+      return {
+        slug: fromQuery,
+        basename: '/',
+        isHubMissingSlug: false,
+      };
+    }
+
+    if (isHub) {
+      return {
+        slug: '',
+        basename: '/',
+        isHubMissingSlug: true,
+      };
+    }
+
+    const match = host.match(/^([a-z0-9-]+)\.lynxems\.com\.br$/);
+    if (match && match[1] && !RESERVED_SUBDOMAINS.has(match[1])) {
+      return {
+        slug: match[1],
+        basename: '/',
+        isHubMissingSlug: false,
+      };
+    }
+  }
+  return {
+    slug: (import.meta.env.VITE_LOJA_SLUG || 'aliem').trim().toLowerCase(),
+    basename: '/',
+    isHubMissingSlug: false,
+  };
+}
+
+const initialTenant = detectInitialTenantContext();
+let activeLojaSlug = initialTenant.slug;
+const routerBasename = initialTenant.basename;
+const hubMissingSlug = initialTenant.isHubMissingSlug;
 export const LOJA_SLUG = activeLojaSlug;
 
 export function getActiveLojaSlug(): string {
   return activeLojaSlug;
+}
+
+export function getRouterBasename(): string {
+  return routerBasename;
+}
+
+export function isHubMissingSlug(): boolean {
+  return hubMissingSlug;
 }
 
 export function setActiveLojaSlug(slug: string): void {
@@ -57,19 +136,20 @@ function getPublicBase(): string {
 }
 
 export async function resolveLojaSlugByHost(): Promise<string> {
-  if (typeof window === 'undefined') return activeLojaSlug;
-  const params = new URLSearchParams(window.location.search);
-  const fromQuery = (params.get('loja') || '').trim().toLowerCase();
-  if (fromQuery && VALID_SLUG_RE.test(fromQuery)) {
-    activeLojaSlug = fromQuery;
-    return activeLojaSlug;
-  }
+  if (typeof window === 'undefined' || hubMissingSlug) return activeLojaSlug;
   const host = window.location.hostname.trim().toLowerCase().replace(/^www\./, '');
   if (
+    SHARED_HUB_HOSTS.has(host) ||
     host === 'localhost' ||
     host === '127.0.0.1' ||
     /^([a-z0-9-]+)\.lynxems\.com\.br$/.test(host)
   ) {
+    return activeLojaSlug;
+  }
+  const params = new URLSearchParams(window.location.search);
+  const fromQuery = (params.get('loja') || '').trim().toLowerCase();
+  if (fromQuery && VALID_SLUG_RE.test(fromQuery)) {
+    activeLojaSlug = fromQuery;
     return activeLojaSlug;
   }
   try {

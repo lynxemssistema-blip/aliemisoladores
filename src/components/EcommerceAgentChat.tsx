@@ -62,6 +62,7 @@ export const EcommerceAgentChat: React.FC = () => {
   const {
     products,
     brandName,
+    activeSlug,
     chatToken,
     chatUser,
     customerUser,
@@ -136,7 +137,7 @@ export const EcommerceAgentChat: React.FC = () => {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [activeSlug]);
 
   useEffect(() => {
     if (scrollRef.current) {

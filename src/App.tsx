@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { StoreProvider, useStore } from './context/StoreContext';
+import { getRouterBasename, isHubMissingSlug } from './services/sincoEcommerceApi';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { CartDrawer } from './components/CartDrawer';
@@ -70,8 +71,35 @@ const AppShell: React.FC = () => {
 };
 
 export function App() {
+  if (isHubMissingSlug()) {
+    const hubHost = typeof window !== 'undefined' ? window.location.host : 'lojas.lynxems.com.br';
+    return (
+      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-3xl bg-zinc-900 border border-zinc-800 p-8 text-center space-y-4 shadow-2xl">
+          <div className="inline-flex items-center justify-center px-3 py-1 rounded-full bg-amber-400/15 text-amber-300 text-xs font-bold uppercase tracking-wider">
+            Portal de Lojas Virtuais • Lynx
+          </div>
+          <h1 className="text-2xl font-extrabold tracking-tight">
+            Informe o endereço da loja
+          </h1>
+          <p className="text-sm text-zinc-400 leading-relaxed">
+            Para acessar o catálogo ou loja virtual de uma empresa, utilize o link completo com o
+            identificador (slug) da loja:
+          </p>
+          <div className="rounded-xl bg-zinc-950 border border-zinc-800 px-4 py-3 text-xs font-mono text-amber-300 break-all">
+            https://{hubHost}/&lt;slug-da-loja&gt;
+          </div>
+          <p className="text-xs text-zinc-500">
+            Você encontra esse endereço pronto dentro do SINCO em{' '}
+            <strong className="text-zinc-300">Configurações da Loja Virtual</strong>.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={getRouterBasename()}>
       <StoreProvider>
         <ScrollToTop />
         <AppShell />
